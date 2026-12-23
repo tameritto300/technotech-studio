@@ -100,6 +100,28 @@ def run_project(pid: str, spec: dict) -> None:
             JOBS.pop(pid, None)
 
 
+def restore_projects_from_archive() -> dict:
+    """Render بيمسح القرص مع كل نشر — نرجّع المشاريع من الأرشيف لوحده."""
+    restored = []
+    try:
+        ov = vault.overview(PROJECTS)
+        for it in ov.get("items", []):
+            pid = it.get("id")
+            if not pid or it.get("local") or not it.get("archived"):
+                continue
+            try:
+                res = vault.pull(PROJECTS, pid, True)
+                if res.get("ok"):
+                    restored.append(pid)
+            except Exception as exc:  # noqa: BLE001
+                logs.log_error(f"restore:{pid}", exc)
+        if restored:
+            store.notify(f"اترجعت {len(restored)} مشروع من الأرشيف")
+    except Exception as exc:  # noqa: BLE001
+        logs.log_error("restore", exc)
+    return {"restored": restored}
+
+
 def cfg_with_project_photo(cfg: dict, pd: Path) -> dict:
     """لو المشروع عنده صورة مختارة، الكروت تستخدمها هي مش الصورة العامة."""
     ph = pd / "photo"
@@ -494,6 +516,8 @@ class Handler(BaseHTTPRequestHandler):
                               "review": store.review_of(d.name)["status"]})
             return self._json({"projects": items})
         if p == "/api/review":
+            if not any(d.is_dir() for d in PROJECTS.iterdir()):
+                restore_projects_from_archive()
             items = []
             for d in sorted(PROJECTS.iterdir(), reverse=True):
                 if not d.is_dir() or not (d / "manifest.json").exists():
@@ -1230,6 +1254,8 @@ def main():
     port = int(os.environ.get("PORT", "8756"))
     scheduler.start_worker(cfgmod.load_config, PROJECTS)
     backups.start_worker(PROJECTS, cfgmod.load_config)
+    threading.Thread(target=restore_projects_from_archive, daemon=True,
+                     name="restore-archive").start()
     srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print(f"تكنو تك ستوديو شغال على http://0.0.0.0:{port}")
     for u in lan_urls(port):
