@@ -182,3 +182,28 @@ def youtube_delete(video_id: str, cfg: dict) -> dict:
         return {"ok": True, "deleted": video_id, "status": r.status_code}
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)[:300]}
+
+
+def youtube_verify(video_id: str, cfg: dict) -> dict:
+    """يقرأ الفيديو من YouTube API نفسه: العنوان، حالة الخصوصية، والقناة."""
+    if not youtube_ready(cfg):
+        return {"ok": False, "error": "توكنز يوتيوب غير مسجلة"}
+    try:
+        token = _yt_token(cfg)
+        r = requests.get("https://www.googleapis.com/youtube/v3/videos",
+                         params={"part": "snippet,status", "id": video_id},
+                         headers={"Authorization": f"Bearer {token}"}, timeout=60)
+        if r.status_code >= 400:
+            return {"ok": False, "status": r.status_code, "error": r.text[:300]}
+        items = r.json().get("items") or []
+        if not items:
+            return {"ok": True, "exists": False, "id": video_id}
+        it = items[0]
+        return {"ok": True, "exists": True, "id": it.get("id"),
+                "title": it["snippet"].get("title"),
+                "channel": it["snippet"].get("channelTitle"),
+                "channel_id": it["snippet"].get("channelId"),
+                "privacy": (it.get("status") or {}).get("privacyStatus"),
+                "upload_status": (it.get("status") or {}).get("uploadStatus")}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)[:300]}

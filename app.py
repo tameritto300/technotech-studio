@@ -896,6 +896,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not vid:
                     return self._json({"error": "محتاج id الفيديو"}, 400)
                 return self._json(publish.youtube_delete(vid, cfg))
+            if action == "verify":
+                vid = str(payload.get("id") or "").strip()
+                if not vid:
+                    return self._json({"error": "محتاج id الفيديو"}, 400)
+                return self._json(publish.youtube_verify(vid, cfg))
             if action == "status":
                 try:
                     return self._json(json.loads(result_file.read_text("utf-8")))
