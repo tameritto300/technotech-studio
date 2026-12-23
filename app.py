@@ -439,6 +439,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"has_refresh_token": bool(yt.get("refresh_token")),
                                "refresh_token": yt.get("refresh_token", ""),
                                "client_id": yt.get("client_id", "")})
+        if p == "/api/youtube/selftest":
+            action = str(payload.get("action") or "upload")
+            cfg = cfgmod.load_config()
+            if action == "delete":
+                vid = str(payload.get("id") or "").strip()
+                if not vid:
+                    return self._json({"error": "محتاج id الفيديو"}, 400)
+                return self._json(publish.youtube_delete(vid, cfg))
+            return self._json(publish.youtube_selftest(cfg))
+
         if p == "/api/writer":
             cfg = cfgmod.load_config()
             return self._json({"mode": script_mod.mode(cfg),

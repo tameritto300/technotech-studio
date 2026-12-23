@@ -143,3 +143,42 @@ def publish_all(project_dir: Path, platforms: list[str], cfg: dict) -> dict:
         results["tiktok"] = upload_tiktok(short_v, caps["tiktok"]["caption"], cfg)
     (pd / "publish_result.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), "utf-8")
     return results
+
+
+# ------------------------------------------------------------------ فحص حقيقي ليوتيوب
+def youtube_selftest(cfg: dict, seconds: int = 2) -> dict:
+    """يرفع فيديو تجريبي صغير (private) على القناة ويورجّع رقمه — للتحقق من الرفع فعليًا."""
+    import subprocess
+    import tempfile
+    if not youtube_ready(cfg):
+        return {"ok": False, "error": "توكنز يوتيوب غير مسجلة"}
+    tmp = Path(tempfile.mkdtemp(prefix="yttest-"))
+    video = tmp / "selftest.mp4"
+    cmd = ["ffmpeg", "-y", "-f", "lavfi", "-i", f"color=c=0x0B1220:s=640x360:d={seconds}",
+           "-vf", "drawtext=text='technotech selftest':fontcolor=white:fontsize=28:x=(w-text_w)/2:y=(h-text_h)/2",
+           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-t", str(seconds), str(video)]
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, timeout=120)
+    except Exception:
+        subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", f"color=c=0x0B1220:s=640x360:d={seconds}",
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-t", str(seconds), str(video)],
+                       check=True, capture_output=True, timeout=120)
+    res = upload_youtube(video, "technotech selftest", "upload test from the deployed app",
+                         ["selftest"], cfg, privacy="private")
+    res["bytes"] = os.path.getsize(video) if video.exists() else 0
+    return res
+
+
+def youtube_delete(video_id: str, cfg: dict) -> dict:
+    if not youtube_ready(cfg):
+        return {"ok": False, "error": "توكنز يوتيوب غير مسجلة"}
+    try:
+        token = _yt_token(cfg)
+        r = requests.delete("https://www.googleapis.com/youtube/v3/videos",
+                            params={"id": video_id}, headers={"Authorization": f"Bearer {token}"},
+                            timeout=60)
+        if r.status_code >= 400:
+            return {"ok": False, "status": r.status_code, "error": r.text[:300]}
+        return {"ok": True, "deleted": video_id, "status": r.status_code}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc)[:300]}
