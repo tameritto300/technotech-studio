@@ -39,7 +39,16 @@ def prepare(pd: Path, spec: dict, cfg: dict) -> dict:
         (pd / sub).mkdir(parents=True, exist_ok=True)
 
     _status(pd, "script", 5, "بكتب السكربت...")
-    scr = script.build({**spec, "target_seconds": spec.get("target_seconds") or 0}, cfg)
+    scr = None
+    if spec.get("reuse_script") and (pd / "script.json").exists():
+        try:
+            cached = json.loads((pd / "script.json").read_text("utf-8"))
+            if cached.get("scenes"):
+                scr = cached          # استئناف: السكربت موجود، متعيدهوش من الأول
+        except Exception:  # noqa: BLE001
+            scr = None
+    if scr is None:
+        scr = script.build({**spec, "target_seconds": spec.get("target_seconds") or 0}, cfg)
     (pd / "script.json").write_text(json.dumps(scr, ensure_ascii=False, indent=2), "utf-8")
 
     images = [p for p in spec.get("images", []) if p]
