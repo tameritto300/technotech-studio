@@ -682,7 +682,8 @@ class Handler(BaseHTTPRequestHandler):
             (pd / "images").mkdir(parents=True, exist_ok=True)
             spec = {"topic": payload.get("topic", ""), "title": payload.get("title", ""),
                     "points": payload.get("points", []), "sources": payload.get("sources", []),
-                    "images": payload.get("images", [])}
+                    "images": payload.get("images", []),
+                    "target_seconds": int(payload.get("target_seconds") or 0)}
             (pd / "spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2), "utf-8")
             (pd / "status.json").write_text(json.dumps(
                 {"stage": "queued", "percent": 2, "message": "في الطابور..."}, ensure_ascii=False), "utf-8")
@@ -781,7 +782,8 @@ class Handler(BaseHTTPRequestHandler):
 
         if p == "/api/review/explicit":
             pid = payload.get("id")
-            res = store.set_explicit(pid, str(payload.get("text") or ""))
+            res = store.set_explicit(pid, str(payload.get("text") or ""),
+                                     payload.get("waives") or [])
             store.notify(f"طلب صريح مسجّل: {res['text'][:60]}")
             return self._json({"ok": True, "explicit": res,
                                "rules_check": rules_mod.check(

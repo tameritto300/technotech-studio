@@ -39,7 +39,7 @@ def prepare(pd: Path, spec: dict, cfg: dict) -> dict:
         (pd / sub).mkdir(parents=True, exist_ok=True)
 
     _status(pd, "script", 5, "بكتب السكربت...")
-    scr = script.build(spec, cfg)
+    scr = script.build({**spec, "target_seconds": spec.get("target_seconds") or 0}, cfg)
     (pd / "script.json").write_text(json.dumps(scr, ensure_ascii=False, indent=2), "utf-8")
 
     images = [p for p in spec.get("images", []) if p]

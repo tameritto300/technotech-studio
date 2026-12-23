@@ -123,6 +123,107 @@ def _llm(payload: dict, cfg: dict) -> dict | None:
         return None
 
 
+LONG_PROMPT = """انت كاتب سكربتات عربي مصري لقناة «تكنو تك» التقنية.
+المطلوب: سكربت فيديو طويل جدًا (حوالي {minutes} دقيقة) عن الموضوع، مقسّم أقسام.
+اكتب القسم المطلوب فقط، وبعدد المشاهد المطلوب بالظبط.
+كل مشهد: جملة أو جملتين للتعليق الصوتي (10–16 كلمة)، وheadline قصير يظهر على الشاشة.
+ممنوع تكرار نفس المعلومة، وممنوع أي رقم مش موجود في الحقائق اللي جاتلك.
+رجّع JSON فقط: {{"scenes": [{{"text": "...", "headline": "..."}}], "next": "عنوان القسم اللي بعده"}}"""
+
+SECTIONS = [
+    ("البداية والهوك", "افتح بسؤال مباشر عن الهاتف الغريب ده، وقول للمشاهد ليه الفيديو ده مهم، من غير حرق النتيجة."),
+    ("إيه الحكاية بالظبط", "اشرح الشركة والمنتج والسعر والنظام، وإيه المختلف عن أندرويد وآيفون."),
+    ("الجهاز نفسه", "المواصفات الحقيقية والهاردوير، وإيه اللي جاي من موتورولا وإيه اللي جديد."),
+    ("نظام التشغيل والأمان", "شرح فيوليت أو إس، seL4، معنى النظام المفتوح المصدر، والتحقق الرياضي."),
+    ("إزاي تعمل تطبيقاتك", "خطوات العمل: الماك، التطبيق المرافق، النماذج، التجميع والتثبيت والنشر."),
+    ("اللي ناقص والمشاكل", "مفيش متجر تطبيقات، مفيش واتساب ويوتيوب وسبوتيفاي، المكالمات والرسائل، ومتطلبات الماك."),
+    ("لمين الجهاز ده ومين ميشتريش", "الاستخدامات المنطقية، والمقارنة بالسعر والقيمة، والبدائل."),
+    ("الخلاصة والمستقبل", "الخلاصة، ومعنى المنتج ده لمستقبل متاجر التطبيقات، ودعوة للمشاهدة والاشتراك."),
+]
+
+
+def build_long(payload: dict, cfg: dict, target_seconds: int = 900) -> dict:
+    """سكربت فيديو طويل (15 دقيقة مثلًا) بأجزاء: كل نداء يكتب قسم، والناتج يتجمع.
+
+    بيستخدم نفس plumbing بتاع Gemini ونفس القواعد المعتمدة.
+    """
+    per_scene = 4.5                     # ثانية تقريبية للمشهد
+    total = max(40, int(round(target_seconds / per_scene)))
+    per_section = max(8, int(round(total / len(SECTIONS))))
+    minutes = max(1, int(round(target_seconds / 60)))
+
+    facts = {"topic": payload.get("topic", ""), "title": payload.get("title", ""),
+             "points": payload.get("points", []), "sources": payload.get("sources", [])}
+    scenes: list[dict] = []
+    for idx, (name, brief) in enumerate(SECTIONS, start=1):
+        payload_i = dict(facts)
+        payload_i["section"] = {"number": idx, "name": name, "brief": brief,
+                                "scenes": per_section, "already_written": len(scenes)}
+        data = _llm_long(payload_i, cfg, minutes)
+        got = [sc for sc in (data.get("scenes") or []) if (sc.get("text") or "").strip()]
+        if not got:
+            raise LLMFailed(f"Gemini مرجّعش مشاهد للقسم «{name}»")
+        for sc in got[:per_section]:
+            scenes.append({"text": sc["text"].strip(),
+                           "headline": (sc.get("headline") or sc["text"])[:42]})
+    if not scenes:
+        raise LLMFailed("مفيش مشاهد في السكربت الطويل")
+
+    short_n = 7
+    return {
+        "title": (payload.get("title") or payload.get("topic") or "").strip(),
+        "hook": scenes[0]["text"],
+        "scenes": scenes,
+        "short_scenes": list(range(min(short_n, len(scenes)))),
+        "cta": "لو الفيديو فادك، اشترك في قناة تكنو تك وفعّل الجرس، وقولي في الكومنتات رأيك.",
+        "hashtags": ["#تكنو_تك", "#تقنية", "#موبايلات", "#اندرويد", "#تكنولوجيا"],
+        "sources": payload.get("sources", []),
+        "target_seconds": target_seconds,
+    }
+
+
+def _llm_long(payload: dict, cfg: dict, minutes: int) -> dict:
+    llm = cfg["llm"]
+    if not llm.get("enabled") or not llm.get("api_key"):
+        raise LLMFailed("Gemini مش متظبط")
+    system = LONG_PROMPT.format(minutes=minutes) + rules_mod.prompt_block()
+    if _is_gemini(llm):
+        base = (llm.get("base_url") or "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
+        if base.endswith("/openai"):
+            base = base[: -len("/openai")]
+        model = (llm.get("model") or "gemini-3.5-flash-lite").strip()
+        if model.startswith("models/"):
+            model = model[len("models/"):]
+        body = {"systemInstruction": {"parts": [{"text": system}]},
+                "contents": [{"role": "user",
+                              "parts": [{"text": json.dumps(payload, ensure_ascii=False)}]}],
+                "generationConfig": {"temperature": 0.75, "responseMimeType": "application/json"}}
+        models = [model] + [m for m in GEMINI_FALLBACK_MODELS if m != model]
+        last: Exception | None = None
+        for name in models:
+            for attempt in (0, 1):
+                try:
+                    return _gemini_once(base, name, llm, body)
+                except requests.HTTPError as exc:
+                    code = getattr(getattr(exc, "response", None), "status_code", 0)
+                    last = exc
+                    if code in GEMINI_RETRY_CODES:
+                        if attempt == 0:
+                            time.sleep(1.5)
+                            continue
+                        break
+                    raise
+        raise last if last else RuntimeError("Gemini: مفيش موديل رد")
+    body = {"model": llm["model"],
+            "messages": [{"role": "system", "content": system},
+                         {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
+            "temperature": 0.75, "response_format": {"type": "json_object"}}
+    r = requests.post(f"{llm['base_url'].rstrip('/')}/chat/completions",
+                      headers={"Authorization": f"Bearer {llm['api_key']}"}, json=body, timeout=180)
+    r.raise_for_status()
+    return _parse_json(r.json()["choices"][0]["message"]["content"])
+
+
 def _template(payload: dict) -> dict:
     topic = payload.get("topic", "").strip()
     title = (payload.get("title") or topic).strip()
@@ -164,6 +265,11 @@ def mode(cfg: dict) -> str:
 def build(payload: dict, cfg: dict) -> dict:
     if mode(cfg) == "instinct":
         raise NeedsAgent(payload.get("topic", ""))
+    target = int(payload.get("target_seconds") or 0)
+    if target > 260:                    # القاعدة الأولى: طلب صريح لمدة أطول
+        data = build_long(payload, cfg, target)
+        data["topic"] = payload.get("topic", "")
+        return data
     data = _llm(payload, cfg)
     if not data:
         raise LLMFailed("Gemini ماردش — مفيش سكربت، ومش هنستخدم قالب بدلًا منه")

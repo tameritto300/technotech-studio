@@ -160,18 +160,24 @@ def set_cards_ok(project: str, ok: bool = True) -> dict:
         return data["cards_ok"][project]
 
 
-def set_explicit(project: str, text: str) -> dict:
-    """طلب المستخدم الصريح في اللحظة (القاعدة الأولى) — بيتسجل مع المشروع."""
+def set_explicit(project: str, text: str, waives: list[str] | None = None) -> dict:
+    """طلب المستخدم الصريح في اللحظة (القاعدة الأولى).
+
+    waives = أرقام القواعد اللي الطلب بيتعارض معاها، وهي بس اللي بتتجاوز.
+    """
     with LOCK:
         data = load()
         data.setdefault("explicit", {})[project] = {
-            "text": (text or "").strip(), "at": time.strftime("%Y-%m-%d %H:%M")}
+            "text": (text or "").strip(),
+            "waives": [str(x) for x in (waives or []) if str(x).strip()],
+            "at": time.strftime("%Y-%m-%d %H:%M")}
         save(data)
         return data["explicit"][project]
 
 
-def explicit_of(project: str) -> str:
-    return ((load().get("explicit") or {}).get(project) or {}).get("text", "")
+def explicit_of(project: str) -> dict:
+    rec = (load().get("explicit") or {}).get(project) or {}
+    return {"text": rec.get("text", ""), "waives": rec.get("waives") or []}
 
 
 def cards_ok(project: str) -> bool:

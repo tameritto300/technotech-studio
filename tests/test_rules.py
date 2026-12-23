@@ -108,13 +108,25 @@ class RulesCheckTest(unittest.TestCase):
         self.assertFalse(blocked["ok"])
         self.assertIn("long_too_long", {f["code"] for f in blocked["failures"]})
 
-        ok = rules.check(pd, cards_ok=True, explicit="فيديو ١٥ دقيقة")
+        ok = rules.check(pd, cards_ok=True,
+                         explicit={"text": "فيديو ١٥ دقيقة", "waives": ["6"]})
         self.assertTrue(ok["ok"])
         self.assertEqual(ok["failures"], [])
         self.assertIn("long_too_long", {d["code"] for d in ok["deviations"]})
         note = rules.deviation_note("فيديو ١٥ دقيقة", ok["deviations"])
         self.assertIn("قاعدة 6", note)
         self.assertIn(rules.OVERRIDE_RULE, rules.prompt_block())
+
+    def test_explicit_waives_only_the_conflicting_rule(self):
+        """القاعدة الأولى: تتجاوز بس القاعدة المتعارضة — الباقي لسه بيمنع."""
+        pd = make_project(self.root)
+        rewrite_manifest(pd, lambda m: (m["long"].update(duration=900.0),
+                                        m["captions"]["tiktok"].update(caption="كلام من غير هاشتاج")))
+        ok = rules.check(pd, cards_ok=True,
+                         explicit={"text": "فيديو ١٥ دقيقة", "waives": ["6"]})
+        self.assertFalse(ok["ok"])
+        self.assertEqual({f["code"] for f in ok["failures"]}, {"tags_tiktok", "cta_tiktok"})
+        self.assertEqual({d["code"] for d in ok["deviations"]}, {"long_too_long"})
 
     def test_cards_must_be_reviewed(self):
         pd = make_project(self.root)

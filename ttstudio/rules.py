@@ -146,8 +146,17 @@ def _captions_text(man: dict) -> dict:
     return out
 
 
+def _explicit_parts(explicit) -> tuple[str, set[str]]:
+    """الطلب الصريح: النص + أرقام القواعد اللي بيتعارض معاها (هي بس اللي بتتجاوز)."""
+    if isinstance(explicit, dict):
+        text = str(explicit.get("text") or "")
+        waives = {str(x).strip() for x in (explicit.get("waives") or []) if str(x).strip()}
+        return text, waives
+    return str(explicit or ""), set()
+
+
 def check(project_dir: Path, platforms: list[str] | None = None,
-          cards_ok: bool = False, explicit: str = "") -> dict:
+          cards_ok: bool = False, explicit=None) -> dict:
     """فحص المشروع على القواعد اللي تتنفّذ آليًا.
 
     بيرجّع {"ok": bool, "failures": [...], "checks": [...]، "source": ...}
@@ -288,25 +297,28 @@ def check(project_dir: Path, platforms: list[str] | None = None,
         checks.append({"code": "music", "rule": "18", "ok": True,
                        "title": "مفيش موسيقى", "note": "مؤثرات بس"})
 
+    explicit_text, waives = _explicit_parts(explicit)
     deviations = []
-    if explicit and failures:
-        # القاعدة الأولى: طلب صريح من المستخدم = تنفيذ + سطر مخالفة للمراجعة، مش منع.
-        deviations = [dict(f, deviation=True) for f in failures]
-        checks.append({"code": "explicit_override", "rule": "1", "ok": True,
-                       "title": "طلب صريح من المستخدم",
-                       "note": deviation_note(explicit, deviations)})
-        failures = []
+    if explicit_text and waives:
+        # القاعدة الأولى: نتجاوز بس القواعد اللي الطلب الصريح بيتعارض معاها.
+        deviations = [dict(f, deviation=True) for f in failures if str(f["rule"]) in waives]
+        failures = [f for f in failures if str(f["rule"]) not in waives]
+        if deviations:
+            checks.append({"code": "explicit_override", "rule": "1", "ok": True,
+                           "title": "قاعدة اتجاوزها طلب صريح",
+                           "note": deviation_note(explicit_text, deviations)})
 
     return {"ok": not failures, "failures": failures, "deviations": deviations,
-            "explicit": explicit, "checks": checks,
+            "explicit": explicit_text, "waives": sorted(waives, key=lambda x: int(x) if x.isdigit() else 99),
+            "checks": checks,
             "source": SOURCE, "updated": UPDATED, "rules_count": rule_count()}
 
 
 def deviation_note(explicit: str, deviations: list[dict]) -> str:
     """سطر واحد للمراجعة: إيه اللي المستخدم طلبه وإيه القواعد اللي اتعارضت معاه."""
     rules_hit = sorted({f["rule"] for f in deviations}, key=lambda x: int(x) if x.isdigit() else 99)
-    return (f"طلب صريح: {explicit.strip()} — نفّذت زي ما طلب؛ "
-            f"اتعارض مع قاعدة {' و'.join(rules_hit)}، وده مسجّل للمراجعة مش مانع للنشر")
+    return (f"طلب صريح: {explicit.strip()} — القاعدة {' و'.join(rules_hit)} اتجاوزت بناءً على الطلب، "
+            f"وباقي القواعد كلها اتطبقت عادي")
 
 
 def summary(failures: list[dict]) -> str:
