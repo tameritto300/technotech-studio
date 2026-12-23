@@ -1,0 +1,145 @@
+"""النشر على يوتيوب / تيك توك / فيسبوك بالـAPI الرسمي.
+
+كل دالة بترجّع {"ok": bool, "url": str|None, "error": str|None}.
+لو التوكنز مش متسجلة، بترجّع رسالة واضحة بدل ما تفشل بصمت.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+import requests
+
+
+# ------------------------------------------------------------------ يوتيوب
+def youtube_ready(cfg: dict) -> bool:
+    y = cfg["publish"]["youtube"]
+    return bool(y.get("client_id") and y.get("client_secret") and y.get("refresh_token"))
+
+
+def _yt_token(cfg: dict) -> str:
+    y = cfg["publish"]["youtube"]
+    r = requests.post("https://oauth2.googleapis.com/token", data={
+        "client_id": y["client_id"], "client_secret": y["client_secret"],
+        "refresh_token": y["refresh_token"], "grant_type": "refresh_token",
+    }, timeout=30)
+    r.raise_for_status()
+    return r.json()["access_token"]
+
+
+def upload_youtube(video: Path, title: str, description: str, tags: list[str], cfg: dict,
+                   thumbnail: Path | None = None, privacy: str = "public") -> dict:
+    if not youtube_ready(cfg):
+        return {"ok": False, "url": None, "error": "توكنز يوتيوب غير مسجلة"}
+    try:
+        token = _yt_token(cfg)
+        size = os.path.getsize(video)
+        meta = {"snippet": {"title": title[:100], "description": description[:4900],
+                            "tags": tags[:15], "categoryId": cfg["publish"]["youtube"].get("category_id", "28")},
+                "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}}
+        init = requests.post(
+            "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
+                     "X-Upload-Content-Length": str(size), "X-Upload-Content-Type": "video/mp4"},
+            data=json.dumps(meta), timeout=60)
+        init.raise_for_status()
+        session = init.headers["Location"]
+        with open(video, "rb") as fh:
+            up = requests.put(session, data=fh, headers={"Content-Type": "video/mp4",
+                                                         "Content-Length": str(size)}, timeout=1800)
+        up.raise_for_status()
+        vid = up.json()["id"]
+        if thumbnail and thumbnail.exists():
+            requests.post("https://www.googleapis.com/upload/youtube/v3/thumbnails/set",
+                          params={"videoId": vid}, headers={"Authorization": f"Bearer {token}"},
+                          files={"thumbnail": (thumbnail.name, open(thumbnail, "rb"), "image/jpeg")},
+                          timeout=120)
+        return {"ok": True, "url": f"https://youtu.be/{vid}", "error": None, "id": vid}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "url": None, "error": str(exc)[:400]}
+
+
+# ------------------------------------------------------------------ فيسبوك
+def facebook_ready(cfg: dict) -> bool:
+    f = cfg["publish"]["facebook"]
+    return bool(f.get("page_id") and f.get("page_access_token"))
+
+
+def upload_facebook(video: Path, caption: str, cfg: dict) -> dict:
+    if not facebook_ready(cfg):
+        return {"ok": False, "url": None, "error": "توكن صفحة فيسبوك غير مسجل"}
+    f = cfg["publish"]["facebook"]
+    try:
+        with open(video, "rb") as fh:
+            r = requests.post(f"https://graph-video.facebook.com/v21.0/{f['page_id']}/videos",
+                              data={"description": caption, "access_token": f["page_access_token"]},
+                              files={"source": (video.name, fh, "video/mp4")}, timeout=1800)
+        r.raise_for_status()
+        data = r.json()
+        vid = data.get("id")
+        return {"ok": True, "url": f"https://www.facebook.com/{f['page_id']}/videos/{vid}",
+                "error": None, "id": vid}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "url": None, "error": str(exc)[:400]}
+
+
+# ------------------------------------------------------------------ تيك توك
+def tiktok_ready(cfg: dict) -> bool:
+    return bool(cfg["publish"]["tiktok"].get("access_token"))
+
+
+def upload_tiktok(video: Path, caption: str, cfg: dict) -> dict:
+    """Content Posting API (direct upload). التطبيق لازم يكون متعاد تدقيقه من تيك توك."""
+    if not tiktok_ready(cfg):
+        return {"ok": False, "url": None, "error": "توكن تيك توك غير مسجل"}
+    t = cfg["publish"]["tiktok"]
+    token = t["access_token"]
+    size = os.path.getsize(video)
+    try:
+        init = requests.post(
+            "https://open.tiktokapis.com/v2/post/publish/video/init/",
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+            json={"post_info": {"title": caption[:2200],
+                                "privacy_level": t.get("privacy_level", "PUBLIC_TO_EVERYONE"),
+                                "disable_comment": False, "disable_duet": False, "disable_stitch": False},
+                  "source_info": {"source": "FILE_UPLOAD", "video_size": size,
+                                  "chunk_size": size, "total_chunk_count": 1}},
+            timeout=60)
+        init.raise_for_status()
+        data = init.json().get("data", {})
+        url, pid = data.get("upload_url"), data.get("publish_id")
+        if not url:
+            return {"ok": False, "url": None, "error": f"رد تيك توك غير متوقع: {init.text[:300]}"}
+        with open(video, "rb") as fh:
+            up = requests.put(url, data=fh, headers={"Content-Type": "video/mp4",
+                                                     "Content-Range": f"bytes 0-{size - 1}/{size}"},
+                              timeout=1800)
+        up.raise_for_status()
+        return {"ok": True, "url": None, "error": None, "publish_id": pid,
+                "note": "تيك توك بيعالج الفيديو، الحالة بتظهر في حسابك بعد دقائق"}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "url": None, "error": str(exc)[:400]}
+
+
+def publish_all(project_dir: Path, platforms: list[str], cfg: dict) -> dict:
+    pd = Path(project_dir)
+    man = json.loads((pd / "manifest.json").read_text("utf-8"))
+    caps = man["captions"]
+    long_v = pd / "out" / "long.mp4"
+    short_v = pd / "out" / "short.mp4"
+    thumb = pd / "cards" / "thumbnail.jpg"
+    results = {}
+    if "youtube" in platforms:
+        r = upload_youtube(long_v, caps["youtube"]["title"], caps["youtube"]["description"],
+                           caps["youtube"]["tags"], cfg, thumb)
+        results["youtube_long"] = r
+        r2 = upload_youtube(short_v, f"{man['title']} #Shorts", caps["youtube"]["description"],
+                            caps["youtube"]["tags"], cfg)
+        results["youtube_short"] = r2
+    if "facebook" in platforms:
+        results["facebook"] = upload_facebook(long_v, caps["facebook"]["caption"], cfg)
+    if "tiktok" in platforms:
+        results["tiktok"] = upload_tiktok(short_v, caps["tiktok"]["caption"], cfg)
+    (pd / "publish_result.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), "utf-8")
+    return results

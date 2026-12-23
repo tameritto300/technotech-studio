@@ -1,0 +1,24 @@
+# Render Blueprint — تكنو تك ستوديو
+# الاستخدام: من لوحة Render → New → Blueprint → اختار المستودع ده → Apply.
+# الخطة: free (من غير كارت). القرص مؤقت، والأرشيف على Hugging Face بيغطي ده.
+services:
+  - type: web
+    name: technotech
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    # البوابة بترجّع 401 على /api/health من غير المفتاح، فبنفحص ملف ثابت مسموح
+    healthCheckPath: /manifest.webmanifest
+    autoDeploy: true
+    envVars:
+      - key: TT_ACCESS_KEY
+        sync: false          # هيتكتب في لوحة Render (Secret)
+      - key: TT_ARCHIVE
+        value: hf
+      - key: TT_ARCHIVE_REPO
+        value: tameritto/technotech-archive
+      - key: HF_TOKEN
+        sync: false          # توكن Hugging Face (Secret)
+      - key: PYTHONUNBUFFERED
+        value: "1"

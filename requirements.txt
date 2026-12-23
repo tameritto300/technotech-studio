@@ -1,0 +1,5 @@
+requests>=2.31
+cryptography>=42
+Pillow>=10.0
+numpy>=1.26
+huggingface_hub>=0.24

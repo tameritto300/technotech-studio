@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b16">
+<title>تكنو تك ستوديو</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="تكنو تك">
+<link rel="apple-touch-startup-image" href="/icons/splash-1170x2532.png" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3)">
+<link rel="apple-touch-startup-image" href="/icons/splash-750x1334.png" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2)">
+<link rel="apple-touch-startup-image" href="/icons/splash-1242x2208.png" media="(device-width:414px) and (device-height:736px) and (-webkit-device-pixel-ratio:3)">
+<link rel="apple-touch-startup-image" href="/icons/splash-2048x2732.png" media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2)">
+<style>
+  @font-face{font-family:Cairo;src:url('/assets/fonts/Cairo-var.ttf') format('truetype');font-weight:200 900;font-display:swap}
+  @font-face{font-family:Tajawal;src:url('/assets/fonts/Tajawal-Regular.ttf') format('truetype');font-weight:400}
+  @font-face{font-family:Tajawal;src:url('/assets/fonts/Tajawal-Bold.ttf') format('truetype');font-weight:700 900}
+  @font-face{font-family:Almarai;src:url('/assets/fonts/Almarai-Regular.ttf') format('truetype');font-weight:400}
+  @font-face{font-family:Almarai;src:url('/assets/fonts/Almarai-Bold.ttf') format('truetype');font-weight:700 900}
+  @font-face{font-family:NotoKufi;src:url('/assets/fonts/NotoKufiArabic-Regular.ttf') format('truetype');font-weight:400}
+  @font-face{font-family:NotoKufi;src:url('/assets/fonts/NotoKufiArabic-Bold.ttf') format('truetype');font-weight:700 900}
+
+  :root{
+    --accent:#00e2ff; --accent2:#7c3aed; --scale:1;
+    --bg:#070b16; --glow1:#12233d; --card:#101627; --card2:#151d31; --line:#1e2740;
+    --txt:#eaf0ff; --dim:#93a2c4; --field:#0b1120; --green:#22c55e; --red:#ef4444; --font:Cairo;
+  }
+  html[data-theme="light"]{
+    --bg:#eef3fa; --glow1:#dbe7f7; --card:#ffffff; --card2:#ffffff; --line:#dbe3ef;
+    --txt:#0c1524; --dim:#5a6b86; --field:#f4f7fc;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;overflow-x:hidden;zoom:var(--scale);
+       background:radial-gradient(120% 80% at 80% 0%,var(--glow1) 0%,var(--bg) 55%) no-repeat,var(--bg);
+       color:var(--txt);font-family:var(--font),system-ui,"Segoe UI",Tahoma,sans-serif;padding-bottom:78px}
+  header{padding:14px 14px 6px;display:flex;align-items:center;gap:10px}
+  .logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(160deg,var(--accent),var(--accent2));
+        display:grid;place-items:center;font-weight:900;font-size:14px;color:#fff}
+  h1{font-size:16px;margin:0;font-weight:800;white-space:nowrap}
+  header .sub{font-size:11px;color:var(--dim);margin-top:2px}
+  .gear{margin-inline-start:auto;background:var(--card);border:1px solid var(--line);color:var(--txt);
+        border-radius:12px;padding:8px 11px;font-size:14px;font-family:inherit}
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:2px 14px 8px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;text-align:center}
+  .stat b{display:block;font-size:17px;color:var(--accent)}
+  .stat span{font-size:10px;color:var(--dim)}
+  .quick{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}
+  .quick::-webkit-scrollbar{display:none}
+  .quick button{white-space:nowrap;flex:none;width:auto;padding:8px 12px;font-size:11.5px;border-radius:99px;
+        background:var(--card);color:var(--txt);border:1px solid var(--line);font-weight:700}
+  main{padding:0 14px}
+  .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);overflow:hidden;
+        border-radius:18px;padding:14px;margin-bottom:12px}
+  h2{font-size:14px;margin:2px 0 8px}
+  .hint{font-size:11px;color:var(--dim);line-height:1.7;margin-top:6px}
+  input,textarea,select{text-align:start;width:100%;background:var(--field);border:1px solid var(--line);border-radius:12px;
+        color:var(--txt);padding:10px 12px;font-size:14px;font-family:inherit;margin-top:6px}
+  textarea{min-height:90px;resize:vertical;line-height:1.7}
+  button{border:0;border-radius:14px;padding:12px 14px;font-size:14px;font-weight:800;font-family:inherit;
+         background:linear-gradient(120deg,var(--accent),var(--accent2));color:#04121f;width:100%}
+  button.ghost{background:var(--card);color:var(--txt);border:1px solid var(--line)}
+  button.small{width:auto;padding:8px 12px;font-size:12px;border-radius:11px}
+  button.green{background:linear-gradient(120deg,#34d399,#22c55e);color:#03210f}
+  button.red{background:color-mix(in srgb,var(--red) 18%,var(--card));color:var(--red);border:1px solid var(--line)}
+  button:disabled{opacity:.5}
+  .row{display:flex;gap:8px;margin-top:10px}
+  .row>*{flex:1}
+  .tabs{position:fixed;bottom:0;inset-inline:0;display:flex;background:var(--card);border-top:1px solid var(--line);
+        padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .tabs a{flex:1;text-align:center;font-size:10px;line-height:1.2;color:var(--dim);text-decoration:none;padding:5px 0}
+  .tabs a.active{color:var(--accent);font-weight:800}
+  .tabs .ico{display:block;margin-bottom:2px;line-height:0}
+  .tabs .ico svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .filebtn{display:block;text-align:center;background:var(--field);border:1px dashed var(--line);border-radius:12px;
+        padding:12px;font-size:13px;color:var(--dim);margin-top:6px}
+  .filebtn.has{color:var(--accent);border-color:var(--accent)}
+  .trend{display:flex;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.5;align-items:flex-start}
+  .trend:last-child{border:0}
+  .trend b{font-weight:600;overflow-wrap:anywhere}
+  .trend span{color:var(--dim);font-size:11px;display:block;margin-top:3px;overflow-wrap:anywhere;word-break:break-word}
+  .trend input[type=checkbox]{width:18px;height:18px;margin-top:3px;flex:none;accent-color:var(--accent)}
+  .pill{display:inline-block;font-size:10px;padding:2px 8px;border-radius:99px;background:var(--field);
+        border:1px solid var(--line);color:var(--dim);margin-inline-end:5px}
+  .pill.ok{background:color-mix(in srgb,#22c55e 18%,var(--card));color:#22c55e;border-color:color-mix(in srgb,#22c55e 35%,var(--line))}
+  .pill.wait{background:color-mix(in srgb,#f59e0b 16%,var(--card));color:#f59e0b;border-color:color-mix(in srgb,#f59e0b 35%,var(--line))}
+  .pill.no{background:color-mix(in srgb,#ef4444 16%,var(--card));color:#ef4444;border-color:color-mix(in srgb,#ef4444 35%,var(--line))}
+  video{width:100%;border-radius:14px;background:#000;margin-top:8px}
+  img.thumb{width:100%;border-radius:14px;display:block}
+  .kv{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);padding:3px 0;gap:8px}
+  .hidden{display:none!important}
+  .caps{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:12px;
+        line-height:1.8;white-space:pre-wrap;color:var(--txt);max-height:150px;overflow:auto;margin-top:8px}
+  .note{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:9px 11px;font-size:12px;
+        margin-bottom:7px;color:var(--txt)}
+  .note.warn{border-color:color-mix(in srgb,#f59e0b 45%,var(--line))}
+  .note.error{border-color:color-mix(in srgb,#ef4444 45%,var(--line))}
+  .msg{font-size:12px;color:var(--dim);margin-top:8px;min-height:16px}
+  .bar{height:7px;background:var(--field);border-radius:99px;overflow:hidden;margin-top:8px;border:1px solid var(--line)}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .4s}
+  .modal{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 92%,#000);z-index:50;padding:16px;overflow:auto}
+  .logrow{border-bottom:1px solid var(--line);padding:9px 0;font-size:12px}
+  .logrow:last-child{border:0}
+  .logrow a{color:var(--accent);text-decoration:none}
+  .seg{display:flex;gap:6px;margin-top:6px}
+  .seg button{flex:1;padding:9px 6px;font-size:12px;border-radius:11px;background:var(--field);color:var(--dim);
+        border:1px solid var(--line);font-weight:700}
+  .seg button.on{background:linear-gradient(120deg,var(--accent),var(--accent2));color:#04121f;border-color:transparent}
+  .swatches{display:flex;gap:8px;margin-top:8px}
+  .sw{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
+  .sw.on{border-color:var(--txt);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 40%,transparent)}
+  /* داشبورد */
+  .hero{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,var(--card2)),var(--card))}
+  .herodate{font-size:12px;color:var(--dim)}
+  .heroline{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+  .hstat{background:color-mix(in srgb,var(--bg) 55%,transparent);border:1px solid var(--line);
+         border-radius:12px;padding:7px 10px;font-size:11px;color:var(--dim)}
+  .hstat b{color:var(--accent);font-size:14px;margin-inline-end:4px}
+  .cmdgroup{margin-top:10px}
+  .cmdlabel{font-size:10.5px;color:var(--dim);margin-bottom:5px}
+  .cmds{display:flex;flex-wrap:wrap;gap:6px}
+  .cmds button{width:auto;flex:none;padding:8px 12px;font-size:11.5px;border-radius:99px;background:var(--field);
+        color:var(--txt);border:1px solid var(--line);font-weight:700}
+  .cmds button:active{border-color:var(--accent);color:var(--accent)}
+  .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pcard{background:var(--field);border:1px solid var(--line);border-radius:14px;padding:10px}
+  .pcard .pname{font-size:11.5px;color:var(--dim);display:flex;justify-content:space-between;align-items:center;gap:4px}
+  .pcard .pnum{font-size:20px;font-weight:900;color:var(--accent);margin-top:3px}
+  .pcard .pnum span{font-size:10px;color:var(--dim);font-weight:400}
+  .pcard .pextra{font-size:10px;color:var(--dim);margin-top:2px;line-height:1.5}
+  .waitrow{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:8px 0}
+  .waitrow:last-child{border:0}
+  .waitrow b{font-size:12px;font-weight:600;flex:1;overflow-wrap:anywhere;line-height:1.5}
+  .waitrow button{width:auto;flex:none;padding:6px 10px;font-size:11px;border-radius:10px}
+  .legend{display:flex;gap:12px;font-size:10px;color:var(--dim);margin-top:4px}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-inline-end:3px}
+  /* ===== نظام التصميم ===== */
+  :root{--sp1:4px;--sp2:8px;--sp3:12px;--sp4:16px;--sp5:24px;
+        --r-sm:10px;--r-md:14px;--r-lg:18px;--r-pill:99px;
+        --shadow:0 10px 28px rgba(0,0,0,.30);--shadow-sm:0 4px 14px rgba(0,0,0,.18)}
+  .card{border-radius:var(--r-lg);padding:var(--sp4)}
+  .sk{background:linear-gradient(90deg,var(--field) 25%,var(--card2) 37%,var(--field) 63%);
+      background-size:400% 100%;animation:sh 1.3s ease infinite;border-radius:var(--r-md);height:14px}
+  .sk.line{height:12px;margin:8px 0}
+  .sk.box{height:120px;margin:8px 0}
+  .sk.pill{height:26px;width:70px;border-radius:var(--r-pill)}
+  @keyframes sh{0%{background-position:100% 0}100%{background-position:-100% 0}}
+  .spinner{width:15px;height:15px;border:2px solid rgba(4,18,31,.3);border-top-color:#04121f;
+           border-radius:50%;display:inline-block;animation:sp .7s linear infinite;vertical-align:-3px;margin-inline-end:6px}
+  .spinner.light{border-color:color-mix(in srgb,var(--txt) 25%,transparent);border-top-color:var(--txt)}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  button.busy{opacity:.9}
+  button.done{background:linear-gradient(120deg,#34d399,#22c55e)!important;color:#03210f!important}
+  .empty{text-align:center;padding:22px 8px;color:var(--dim);font-size:12.5px;line-height:1.9}
+  .empty svg{width:40px;height:40px;stroke:var(--dim);fill:none;stroke-width:1.4;margin-bottom:6px;opacity:.75}
+  .empty b{display:block;color:var(--txt);font-size:13.5px;margin-bottom:3px;font-weight:700}
+  .empty button{width:auto;margin:10px auto 0;padding:9px 16px;font-size:12px;border-radius:var(--r-pill)}
+  main section{animation:tabin .22s ease}
+  @keyframes tabin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .toast{position:fixed;inset-inline:12px;bottom:86px;z-index:70;display:flex;gap:8px;align-items:center;
+         background:var(--card2);border:1px solid var(--line);border-radius:var(--r-md);padding:11px 12px;
+         font-size:12.5px;box-shadow:var(--shadow);transform:translateY(14px);opacity:0;
+         transition:transform .25s,opacity .25s;pointer-events:none}
+  .toast.show{transform:none;opacity:1;pointer-events:auto}
+  .toast.err{border-color:color-mix(in srgb,#ef4444 45%,var(--line))}
+  .toast.ok{border-color:color-mix(in srgb,#22c55e 45%,var(--line))}
+  .toast span{flex:1;line-height:1.7}
+  .toast button{width:auto;flex:none;padding:7px 12px;font-size:11.5px;border-radius:var(--r-pill)}
+  .steps{display:flex;gap:6px;justify-content:center;margin:4px 0 16px}
+  .steps i{width:24px;height:4px;border-radius:var(--r-pill);background:var(--line)}
+  .steps i.on{background:var(--accent)}
+  .ob{text-align:center}
+  .ob .big{width:66px;height:66px;border-radius:20px;margin:0 auto 12px;display:grid;place-items:center;
+           background:var(--field);border:1px solid var(--line)}
+  .ob .big svg{width:30px;height:30px;stroke:var(--accent);fill:none;stroke-width:1.6}
+  .ob h3{font-size:15px;margin:0 0 6px}
+  .ob p{font-size:12.5px;color:var(--dim);line-height:1.9;margin:0 0 16px}
+  #onboard,#whatsnew,#preview{display:grid;place-items:center}
+  #lock{position:fixed;inset:0;z-index:95;padding:22px;display:grid;place-items:center;
+        background:radial-gradient(120% 80% at 80% 0%,var(--glow1) 0%,var(--bg) 55%)}
+  #lock .card{width:100%;max-width:330px;text-align:center}
+  #lock input{text-align:center;letter-spacing:8px;font-size:22px;padding:14px}
+  .logbox{background:var(--field);border:1px solid var(--line);border-radius:var(--r-md);padding:10px;
+          font-size:10.5px;line-height:1.7;max-height:220px;overflow:auto;direction:ltr;text-align:left;
+          white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;color:var(--dim)}
+  .newlist{margin:0;padding-inline-start:18px;font-size:12.5px;line-height:2;color:var(--txt)}
+  .newlist li::marker{color:var(--accent)}
+  /* ---- شاشة المراجعة (بتفتح من كل التبابات) ---- */
+  #rvsheet{display:block;padding:0;background:var(--bg);z-index:60}
+  #rvsheet .card{margin:10px 12px 30px}
+  .rvhead{display:flex;align-items:center;gap:8px;margin-bottom:10px;position:sticky;top:0;
+          background:var(--bg);padding:6px 0 8px;z-index:2;border-bottom:1px solid var(--line)}
+  .rvhead b{flex:1;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+  .rvhead button{width:auto;flex:none;padding:7px 12px;font-size:12px}
+  .rvcards{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px;-webkit-overflow-scrolling:touch}
+  .rvcards img{width:126px;height:224px;object-fit:cover;border-radius:12px;border:1px solid var(--line);
+               flex:none;background:var(--field)}
+  .rvfoot{display:flex;gap:8px;margin-top:14px;position:sticky;bottom:0;
+          background:linear-gradient(to top,var(--bg) 72%,transparent);padding:14px 0 4px}
+  .rvfoot button{flex:1}
+  .qtabs{display:flex;gap:6px;margin:6px 0 8px;overflow-x:auto}
+  .qtabs button{width:auto;flex:none;padding:7px 12px;font-size:11.5px;border-radius:var(--r-pill)}
+  .qtabs button.on{background:var(--field2);color:var(--txt);border-color:var(--accent)}
+  .plat{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--dim);padding:7px 0;
+        border-bottom:1px solid var(--line)}
+  .plat input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--accent)}
+  .plat.off{opacity:.55}
+  .queueitem{border-bottom:1px solid var(--line);padding:10px 0}
+  .queueitem:last-child{border:0}
+  .queueitem .row{margin-top:6px}
+</style>
+</head>
+<body>
+
+<div id="toast" class="toast"><span id="toasttext"></span><button id="toastbtn" class="ghost small hidden">حاول تاني</button></div>
+
+<div id="lock" class="hidden">
+  <div class="card">
+    <div class="logo" style="margin:0 auto 14px">TT</div>
+    <h2 style="margin-bottom:6px">التطبيق مقفول</h2>
+    <div class="hint">اكتب الرقم السري عشان تدخل.</div>
+    <input id="lockpin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">
+    <div class="row"><button id="lockgo">فتح</button></div>
+    <div class="msg" id="lockmsg"></div>
+  </div>
+</div>
+
+<div class="modal hidden" id="onboard">
+  <div class="card" id="onboardcard"></div>
+</div>
+
+<div class="modal hidden" id="whatsnew">
+  <div class="card">
+    <h2>إيه الجديد</h2>
+    <div class="hint" id="wnver"></div>
+    <ul class="newlist" id="wnlist"></ul>
+    <div class="row"><button id="wnclose">تمام</button></div>
+  </div>
+</div>
+
+<header>
+  <div class="logo">TT</div>
+  <div>
+    <h1>تكنو تك</h1>
+    <div class="sub" id="hsub">ستوديو • ترند → فيديو → نشر</div>
+  </div>
+  <button class="gear" id="opensettings" aria-label="الإعدادات"><svg viewBox="0 0 24 24" style="width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<div class="stats" id="stats"></div>
+
+<main>
+  <!-- ========== ٠) الرئيسية (داشبورد) ========== -->
+  <section id="tab-dashboard">
+    <div class="card hero">
+      <div class="herodate" id="dashdate">النهاردة</div>
+      <div class="heroline" id="dashtoday"></div>
+    </div>
+
+    <div class="card">
+      <h2>شريط الأوامر</h2>
+      <div class="cmdgroup">
+        <div class="cmdlabel">إنتاج</div>
+        <div class="cmds">
+          <button data-cmd="videos">اعمل ٣ فيديوهات</button>
+          <button data-cmd="captionsonly">اعمل الكابشن بس</button>
+          <button data-cmd="trend:مصر">ترندات مصر</button>
+          <button data-cmd="trend:العالم العربي">ترندات عربي</button>
+          <button data-cmd="trend:عالمي">ترندات عالمي</button>
+        </div>
+      </div>
+      <div class="cmdgroup">
+        <div class="cmdlabel">نشر</div>
+        <div class="cmds">
+          <button data-cmd="publishall">انشر على كل المنصات</button>
+          <button data-cmd="publishready">انشر البوستات الجاهزة</button>
+          <button data-cmd="schedule">جدول بكرة</button>
+        </div>
+      </div>
+      <div class="cmdgroup">
+        <div class="cmdlabel">متابعة وإدارة</div>
+        <div class="cmds">
+          <button data-cmd="reviewpending">راجع المستني</button>
+          <button data-cmd="weekstats">إحصائيات الأسبوع</button>
+          <button data-cmd="openlast">افتح آخر فيديو</button>
+          <button data-cmd="cleanup">شيل المرفوض</button>
+          <button data-cmd="export">تصدير نسخة احتياطية</button>
+        </div>
+      </div>
+      <div class="msg" id="cmdmsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>كروت المنصات</h2>
+      <div class="pgrid" id="dashplatforms"></div>
+    </div>
+
+    <div class="card">
+      <h2>مستني منك</h2>
+      <div id="dashwaiting"></div>
+    </div>
+
+    <div class="card">
+      <h2>آخر ٧ أيام</h2>
+      <div id="dashchart"></div>
+    </div>
+
+    <div class="card">
+      <h2>آخر النشاط</h2>
+      <div id="dashactivity"></div>
+    </div>
+  </section>
+
+  <!-- ========== ١) ترندات ========== -->
+  <section id="tab-trends">
+    <div class="card">
+      <h2>ترندات النهاردة</h2>
+      <div class="row">
+        <button class="ghost small" data-region="مصر">مصر</button>
+        <button class="ghost small" data-region="العالم العربي">عربي</button>
+        <button class="ghost small" data-region="عالمي">عالمي</button>
+      </div>
+      <div class="msg" id="trendmsg">اختار منطقة، وبعدين اختار الترندات اللي عايزها</div>
+      <div id="trendlist"></div>
+      <div class="row"><button id="makevideos">اعمل الفيديوهات</button></div>
+      <div class="row"><button class="ghost" id="makecards">اعمل الكروت للفيديوهات دي</button></div>
+      <div class="msg" id="producmsg"></div>
+      <div class="bar"><i id="prog"></i></div>
+    </div>
+    <div class="card">
+      <h2>آخر ما اتعمل — راجعه قبل النشر</h2>
+      <div class="hint">كل فيديو أو كابشن خلص بيتفتح من هنا: فيديو، كروت، وبوست.</div>
+      <div id="recentreviews"></div>
+    </div>
+    <div class="card">
+      <h2>أو اكتب موضوعك بنفسك</h2>
+      <input id="topic" placeholder="الموضوع">
+      <input id="title" placeholder="العنوان على الكارت">
+      <textarea id="points" placeholder="كل سطر نقطة"></textarea>
+      <textarea id="sources" placeholder="المصادر (كل سطر)" style="min-height:60px"></textarea>
+      <label class="filebtn" id="imagesLabel"><input id="images" type="file" accept="image/*" multiple hidden>اختار صور المشاهد من الموبايل</label>
+      <div class="row"><button class="ghost" id="custom">اعمل فيديو من الموضوع ده</button></div>
+      <div class="msg" id="custommsg"></div>
+    </div>
+  </section>
+
+  <!-- ========== ٢) المراجعة ========== -->
+  <section id="tab-review" class="hidden">
+    <div class="card">
+      <h2>طابور النشر</h2>
+      <div class="hint">كل حاجة وافقت عليها بتستنى هنا لحد ما تتنشر.</div>
+      <div id="queuebox"></div>
+    </div>
+    <div class="card">
+      <h2>أرشيف الفيديوهات</h2>
+      <div class="hint" id="archhint">نسخة من كل فيديو على مخزن دائم، عشان تفضل موجودة بعد أي إعادة تشغيل للسيرفر.</div>
+      <div id="archivebox"></div>
+    </div>
+    <div class="card">
+      <h2>الفيديوهات والكروت</h2>
+      <input id="reviewsearch" placeholder="ابحث في العناوين...">
+      <div class="hint">النشر ما بيحصلش غير بعد «موافقة».</div>
+    </div>
+    <div id="reviewlist"></div>
+  </section>
+
+  <!-- ========== ٣) الجروبات ========== -->
+  <section id="tab-groups" class="hidden">
+    <div class="card">
+      <h2>نشر في الجروبات</h2>
+      <div class="hint">البوست بيتفتح للمراجعة الأول — مفيش نشر قبل موافقتك.</div>
+      <textarea id="grouppost" placeholder="نص البوست — سيبه فاضي والتطبيق يكتبه من ترند النهاردة"></textarea>
+      <div class="row"><button id="postgroups">جهّز البوست وراجعه</button></div>
+      <div class="row"><button class="ghost" id="addgroup">أضف جروب</button></div>
+      <div class="msg" id="groupmsg"></div>
+    </div>
+    <div class="card"><h2>قائمة الجروبات</h2><div id="grouplist"></div></div>
+  </section>
+
+  <!-- ========== ٤) صفحتي ========== -->
+  <section id="tab-page" class="hidden">
+    <div class="card">
+      <h2>بوستات صفحة تكنو تك</h2>
+      <div class="hint">كل بوست بيتفتح في شاشة مراجعة قبل النشر.</div>
+      <div class="row">
+        <button id="posttrend" style="font-size:13px">بوست ترند</button>
+        <button class="ghost" id="postniche" style="font-size:13px">بوست في مجالي</button>
+      </div>
+      <div class="msg" id="pagemsg"></div>
+      <textarea id="pagepreview" placeholder="النص هيظهر هنا قبل النشر."></textarea>
+      <div class="row"><button class="ghost" id="postpage">انشر النص ده على الصفحة</button></div>
+    </div>
+    <div class="card">
+      <h2>مكتبة الأصول</h2>
+      <div class="hint">صورتك واللوجو — ترفعهم مرة واحدة وكل الكروت تستخدمهم.</div>
+      <label class="filebtn" id="assetLabel"><input id="assetphoto" type="file" accept="image/*" hidden>اختار صورة من الموبايل</label>
+      <div class="row"><button class="ghost" id="uploadasset">ارفع الصورة (هتتحفظ كصورة الكروت)</button></div>
+      <div class="msg" id="assetmsg"></div>
+      <div id="assets"></div>
+    </div>
+  </section>
+
+  <!-- ========== ٥) السجل ========== -->
+  <section id="tab-log" class="hidden">
+    <div class="card">
+      <h2>السجل</h2>
+      <div id="lognote" class="msg"></div>
+      <input id="logsearch" placeholder="ابحث في السجل...">
+      <div class="row"><button class="ghost small" id="exportbtn">نسخة احتياطية (JSON)</button></div>
+      <div id="statsbox"></div>
+      <div id="loglist"></div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <a href="#" data-tab="dashboard" class="active"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10.5V19h11v-8.5"/><path d="M10.5 19v-4.5h3V19"/></svg></span>الرئيسية</a>
+  <a href="#" data-tab="trends"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3c2.2 3 4.2 4.8 4.2 8a4.2 4.2 0 0 1-8.4 0c0-1.6.6-2.7 1.6-3.7.2 1.6.6 2.6 1.6 3.3.9-2.3.9-4.6 1-7.6z"/><path d="M8 18.5h8"/></svg></span>ترندات</a>
+  <a href="#" data-tab="review"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></span>مراجعة</a>
+  <a href="#" data-tab="groups"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.2a3 3 0 0 1 0 5.4"/><path d="M17.6 19c0-2-.6-3.6-1.6-4.6"/></svg></span>جروبات</a>
+  <a href="#" data-tab="page"><span class="ico"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 13h5"/><path d="M10 17h5"/></svg></span>صفحتي</a>
+  <a href="#" data-tab="log"><span class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="4.5" rx="1"/><path d="M6 8.5V20h12V8.5"/><path d="M10 13h4"/></svg></span>السجل</a>
+</nav>
+
+<!-- ========== الإعدادات ========== -->
+<div class="modal hidden" id="settings">
+  <div class="card">
+    <h2>الشكل والخط</h2>
+    <div class="hint">الوضع</div>
+    <div class="seg" id="themeseG">
+      <button data-theme-set="dark">غامق</button>
+      <button data-theme-set="light">فاتح</button>
+      <button data-theme-set="system">حسب النظام</button>
+    </div>
+    <div class="hint" style="margin-top:10px">اللون الأساسي</div>
+    <div class="swatches" id="swatches"></div>
+    <div class="hint" style="margin-top:10px">الخط</div>
+    <div class="seg" id="fontseg">
+      <button data-font="Cairo">Cairo</button>
+      <button data-font="Tajawal">Tajawal</button>
+      <button data-font="Almarai">Almarai</button>
+      <button data-font="NotoKufi">Kufi</button>
+    </div>
+    <div class="hint" style="margin-top:10px">حجم الخط</div>
+    <div class="seg" id="sizeseg">
+      <button data-size="small">صغير</button>
+      <button data-size="medium">متوسط</button>
+      <button data-size="large">كبير</button>
+      <button data-size="xlarge">كبير جدًا</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>تصفير</h2>
+    <div class="hint">بيصفّر أرقام التطوير عشان الأرقام تبدأ من الصفر مع أول استخدام حقيقي.</div>
+    <div class="row"><button class="red" id="resetall">تصفير السجل والعدادات</button></div>
+    <div class="row"><button class="ghost small" id="resetlog">تصفير السجل بس</button></div>
+    <div class="msg" id="resetmsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>قفل التطبيق</h2>
+    <div class="hint" id="lockhint">مفيش رقم سري. لو حطيت رقم، التطبيق هيطلبه أول ما يتفتح.</div>
+    <input id="newpin" type="password" inputmode="numeric" placeholder="رقم سري جديد (٤ أرقام أو أكتر)">
+    <div class="row"><button id="setpin">حط الرقم</button><button class="ghost small" id="locknow">اقفل دلوقتي</button></div>
+    <div class="row"><button class="ghost small" id="removepin">شيل الرقم السري</button></div>
+    <div class="msg" id="pinmsg"></div>
+  </div>
+
+  <div class="card">
+    <h2>النسخ الاحتياطية</h2>
+    <div class="hint">نسخة تلقائية كل يوم على السيرفر، وآخر ١٤ نسخة محفوظة.</div>
+    <div class="row"><button class="ghost small" id="backupnow">اعمل نسخة دلوقتي</button><button class="ghost small" id="export2">نزّل JSON</button></div>
+    <div id="backuplist"></div>
+  </div>
+
+  <div class="card">
+    <h2>سجل الأخطاء</h2>
+    <div class="hint" id="loghint">لو حصل خطأ في التطبيق بيتكتب هنا عشان نقدر نصلحه.</div>
+    <div class="row"><button class="ghost small" id="loadlogs">اقرأ السجل</button></div>
+    <div class="logbox hidden" id="logbox"></div>
+  </div>
+
+  <div class="card">
+    <h2>عن التطبيق</h2>
+    <div class="kv"><span>الإصدار</span><span id="appver">—</span></div>
+    <div class="row"><button class="ghost small" id="openwhatsnew">إيه الجديد</button></div>
+  </div>
+
+  <div class="card">
+    <h2>تطبيق الأندرويد (APK)</h2>
+    <div class="hint">نزّل التطبيق على الموبايل مرة واحدة. أول ما تفتحه اكتب عنوان السيرفر ده، وبعدها بيفتح التطبيق كامل جواه.</div>
+    <div class="row"><a href="/app.apk" download style="flex:1"><button style="width:100%">نزّل APK</button></a></div>
+    <div class="hint" id="apkhint">اسم الملف: technotech-1.3.0.apk • الحجم 33 كيلو</div>
+  </div>
+
+  <div class="card">
+    <h2>تسجيل الحسابات (مرة واحدة)</h2>
+    <div class="hint">التوكنز بتتحفظ على السيرفر ومش بتظهر تاني. الخطوات في docs/TOKENS.md.</div>
+    <label class="hint">يوتيوب Client ID</label><input id="yt_id">
+    <label class="hint">يوتيوب Client Secret</label><input id="yt_secret" type="password">
+    <label class="hint">يوتيوب Refresh Token</label><input id="yt_refresh" type="password">
+    <label class="hint">فيسبوك Page ID</label><input id="fb_id">
+    <label class="hint">فيسبوك Page Access Token</label><input id="fb_token" type="password">
+    <label class="hint">فيسبوك User Token (للجروبات)</label><input id="fb_user" type="password">
+    <label class="hint">تيك توك Access Token</label><input id="tt_token" type="password">
+    <label class="hint">مفتاح LLM (اختياري)</label><input id="llm_key" type="password">
+    <div class="row"><button id="savecfg">احفظ</button><button class="ghost" id="closesettings">إغلاق</button></div>
+    <div class="msg" id="cfgmsg"></div>
+  </div>
+</div>
+
+<div class="modal hidden" id="rvsheet">
+  <div class="card" id="rvcard"></div>
+</div>
+
+<div class="modal hidden" id="preview">
+  <div class="card">
+    <h2 id="pvtitle">آخر فيديو</h2>
+    <video id="pvvid" controls playsinline preload="metadata"></video>
+    <div class="row">
+      <button class="ghost small" id="pvlong">اللونج</button>
+      <button class="ghost small" id="pvshort">الشورت</button>
+      <button class="ghost small" id="pvclose">إغلاق</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const el = h => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild; };
+let state = {}, selectedTrends = [], produced = [], reviewItems = [], logItems = [];
+
+async function api(path, opts){
+  let r;
+  try{ r = await fetch(path, opts); }
+  catch(e){ throw new Error('مفيش اتصال بالسيرفر — اتأكد من النت وجرّب تاني'); }
+  const t = await r.text();
+  if(r.status === 401){ showLock(); throw new Error('التطبيق مقفول'); }
+  if(!r.ok){
+    let msg = t.slice(0, 300), fix = '';
+    try{ const j = JSON.parse(t); msg = j.error || msg; fix = j.fix || ''; }catch(e){}
+    const err = new Error(msg); err.fix = fix; throw err;
+  }
+  return t ? JSON.parse(t) : {};
+}
+
+/* ---------------- تويست + حالات الأزرار ---------------- */
+let toastTimer = null;
+function toast(text, opts = {}){
+  const box = $('#toast'), btn = $('#toastbtn');
+  $('#toasttext').textContent = text;
+  box.className = 'toast show' + (opts.error ? ' err' : opts.ok ? ' ok' : '');
+  if(opts.fix && opts.onFix){
+    btn.classList.remove('hidden'); btn.textContent = opts.fix;
+    btn.onclick = () => { hideToast(); opts.onFix(); };
+  } else { btn.classList.add('hidden'); btn.onclick = null; }
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, opts.sticky ? 12000 : (opts.error ? 7000 : 3800));
+}
+function hideToast(){ $('#toast').classList.remove('show'); }
+
+async function busy(btn, fn, doneText){
+  if(!btn) return fn();
+  const html = btn.innerHTML;
+  btn.disabled = true; btn.classList.add('busy');
+  btn.innerHTML = '<span class="spinner"></span>' + html;
+  try{
+    const out = await fn();
+    if(doneText){ btn.classList.add('done'); btn.innerHTML = '✓ ' + doneText; setTimeout(()=>{ btn.classList.remove('done'); btn.innerHTML = html; btn.disabled = false; }, 1200); return out; }
+    return out;
+  } catch(e){
+    btn.innerHTML = html;
+    toast(e.message || 'حصل خطأ', {error: true, fix: e.fix ? 'حل المشكلة' : null});
+    throw e;
+  } finally {
+    btn.disabled = false; btn.classList.remove('busy');
+    if(!doneText) btn.innerHTML = html;
+  }
+}
+
+const EMPTY_ICONS = {
+  video: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg>',
+  list: '<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
+  group: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.2a3 3 0 0 1 0 5.4"/></svg>',
+  image: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>'
+};
+function emptyState(icon, title, text, btnLabel, btnFn){
+  const box = el(`<div class="empty">${EMPTY_ICONS[icon] || EMPTY_ICONS.list}<b>${title}</b>${text||''}${btnLabel?'<button class="ghost"></button>':''}</div>`);
+  if(btnLabel){ const b = box.querySelector('button'); b.textContent = btnLabel; b.onclick = btnFn; }
+  return box;
+}
+function skeletonList(n = 2){
+  return Array.from({length:n}).map(()=>`<div class="card"><div class="sk pill"></div>
+    <div class="sk box"></div><div class="sk line"></div><div class="sk line" style="width:60%"></div></div>`).join('');
+}
+const post = (p, b) => api(p, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(b)});
+
+/* ---------------- الثيم والخط والحجم ---------------- */
+const ACCENTS = ['#00e2ff','#7c3aed','#22c55e','#f59e0b','#ef4444'];
+const SIZES = {small:0.9, medium:1, large:1.12, xlarge:1.25};
+const QS = new URLSearchParams(location.search);
+const ui = Object.assign({theme:'dark', accent:'#00e2ff', font:'Cairo', size:'medium'},
+                          JSON.parse(localStorage.getItem('tt_ui') || '{}'));
+['theme','accent','font','size'].forEach(k => { if(QS.get(k)) ui[k] = QS.get(k); });
+
+function applyUI(){
+  const theme = ui.theme === 'system'
+    ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : ui.theme;
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.style.setProperty('--accent', ui.accent);
+  document.documentElement.style.setProperty('--font', ui.font);
+  document.documentElement.style.setProperty('--scale', SIZES[ui.size] || 1);
+  document.querySelectorAll('[data-theme-set]').forEach(b=>b.classList.toggle('on', b.dataset.themeSet===ui.theme));
+  document.querySelectorAll('[data-font]').forEach(b=>b.classList.toggle('on', b.dataset.font===ui.font));
+  document.querySelectorAll('[data-size]').forEach(b=>b.classList.toggle('on', b.dataset.size===ui.size));
+  document.querySelectorAll('.sw').forEach(b=>b.classList.toggle('on', b.dataset.accent===ui.accent));
+  localStorage.setItem('tt_ui', JSON.stringify(ui));
+}
+function saveUIServer(){ post('/api/settings', ui).catch(()=>{}); }
+
+$('#swatches').innerHTML = ACCENTS.map(c=>`<div class="sw" data-accent="${c}" style="background:${c}"></div>`).join('');
+document.querySelectorAll('.sw').forEach(b=>b.onclick = () => { ui.accent = b.dataset.accent; applyUI(); saveUIServer(); });
+document.querySelectorAll('[data-theme-set]').forEach(b=>b.onclick = () => { ui.theme = b.dataset.themeSet; applyUI(); saveUIServer(); });
+document.querySelectorAll('[data-font]').forEach(b=>b.onclick = () => { ui.font = b.dataset.font; applyUI(); saveUIServer(); });
+document.querySelectorAll('[data-size]').forEach(b=>b.onclick = () => { ui.size = b.dataset.size; applyUI(); saveUIServer(); });
+matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if(ui.theme==='system') applyUI(); });
+applyUI();
+if(!localStorage.getItem('tt_ui')){
+  api('/api/settings').then(r => { Object.assign(ui, r.ui || {}); applyUI(); }).catch(()=>{});
+}
+
+/* ---------------- التابات ---------------- */
+function goTab(name){
+  document.querySelectorAll('.tabs a').forEach(x=>x.classList.toggle('active', x.dataset.tab===name));
+  ['dashboard','trends','review','groups','page','log'].forEach(t => $('#tab-'+t).classList.toggle('hidden', t!==name));
+  if(name==='dashboard') loadDashboard();
+  if(name==='review'){ loadReview(); loadQueue(); loadArchive(); }
+  if(name==='trends') loadRecentReviews();
+  if(name==='groups') loadGroups();
+  if(name==='log') loadLog();
+  if(name==='page') loadAssets();
+}
+document.querySelectorAll('.tabs a').forEach(a => a.onclick = ev => { ev.preventDefault(); goTab(a.dataset.tab); });
+
+async function loadState(){
+  state = await api('/api/state');
+  $('#stats').innerHTML = `
+    <div class="stat"><b>${state.stats.videos}</b><span>فيديو النهاردة</span></div>
+    <div class="stat"><b>${state.stats.posts}</b><span>بوست النهاردة</span></div>
+    <div class="stat"><b>${state.stats.pending_review}</b><span>بانتظار المراجعة</span></div>
+    <div class="stat"><b>${state.stats.groups}</b><span>جروب</span></div>`;
+  const on = [state.youtube?'يوتيوب':'', state.facebook?'فيسبوك':'', state.tiktok?'تيك توك':''].filter(Boolean);
+  $('#hsub').textContent = on.length ? 'متصل: ' + on.join(' • ') : 'وضع التجهيز — مفيش حسابات متصلة';
+  if(state.notes && state.notes.length){
+    $('#lognote').innerHTML = state.notes.slice(0,3).map(n =>
+      `<div class="note ${n.level==='warn'?'warn':n.level==='error'?'error':''}">${n.text}</div>`).join('');
+  }
+}
+
+/* ---------------- الداشبورد ---------------- */
+function chartSVG(series){
+  const w = 330, h = 112, pad = 8, n = series.length || 1;
+  const max = Math.max(1, ...series.map(d => Math.max(d.videos, d.posts)));
+  const sc = v => Math.sqrt(Math.max(v,0)) / Math.sqrt(max);
+  const bw = (w - pad*2) / n;
+  let bars = '';
+  series.forEach((d,i) => {
+    const x = pad + i*bw;
+    const vh = sc(d.videos)*(h-40), ph = sc(d.posts)*(h-40);
+    bars += `<rect x="${(x+bw*0.12).toFixed(1)}" y="${(h-26-vh).toFixed(1)}" width="${(bw*0.3).toFixed(1)}" height="${Math.max(vh,2).toFixed(1)}" rx="3" fill="var(--accent)"/>`;
+    bars += `<rect x="${(x+bw*0.52).toFixed(1)}" y="${(h-26-ph).toFixed(1)}" width="${(bw*0.3).toFixed(1)}" height="${Math.max(ph,2).toFixed(1)}" rx="3" fill="var(--accent2)" opacity="0.9"/>`;
+    if(d.videos) bars += `<text x="${(x+bw*0.27).toFixed(1)}" y="${(h-29-vh).toFixed(1)}" font-size="7" text-anchor="middle" fill="var(--accent)">${d.videos}</text>`;
+    if(d.posts) bars += `<text x="${(x+bw*0.67).toFixed(1)}" y="${(h-29-ph).toFixed(1)}" font-size="7" text-anchor="middle" fill="var(--accent2)">${d.posts}</text>`;
+    bars += `<text x="${(x+bw/2).toFixed(1)}" y="${h-8}" font-size="8" text-anchor="middle" fill="var(--dim)">${d.short}</text>`;
+  });
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img">${bars}</svg>`;
+}
+
+async function loadDashboard(){
+  let d;
+  try{ d = await api('/api/dashboard'); }
+  catch(e){ $('#dashdate').textContent = 'مش قادر أجيب بيانات الداشبورد'; return; }
+  const t = d.today;
+  $('#dashdate').textContent = d.date;
+  $('#dashtoday').innerHTML = `
+    <div class="hstat"><b>${t.videos}</b>فيديو اتعمل</div>
+    <div class="hstat"><b>${t.published}</b>اتنشر</div>
+    <div class="hstat"><b>${t.posts}</b>بوست</div>
+    <div class="hstat"><b>${t.pending}</b>مستني مراجعتك</div>`;
+  $('#dashplatforms').innerHTML = d.platforms.map(p => `
+    <div class="pcard">
+      <div class="pname"><span>${p.name}</span><span class="pill ${p.ok?'ok':'wait'}">${p.state}</span></div>
+      <div class="pnum">${p.published}<span> النهاردة</span></div>
+      <div class="pextra">${p.ready} جاهز للنشر<br>${p.extra}</div>
+    </div>`).join('');
+  $('#dashwaiting').innerHTML = d.waiting.length ? d.waiting.map(w => `
+    <div class="waitrow">
+      <b>${w.title || 'فيديو ' + w.id}</b>
+      <button class="ghost small" data-review="${w.id}">مراجعة</button>
+      <button class="green" data-approve="${w.id}">موافقة</button>
+    </div>`).join('') : '';
+  if(!d.waiting.length){
+    $('#dashwaiting').replaceChildren(emptyState('check', 'مفيش حاجة مستنية',
+      'كل الفيديوهات اتراجعت. اعمل فيديو جديد وارجع هنا.', 'اعمل ٣ فيديوهات', () => goTab('trends')));
+  }
+  document.querySelectorAll('[data-approve]').forEach(b => b.onclick = async () => {
+    b.disabled = true; b.textContent = '...';
+    try{ await post('/api/review', {id: b.dataset.approve, status: 'تمت الموافقة'}); }catch(e){}
+    loadDashboard(); loadState();
+  });
+  $('#dashchart').innerHTML = chartSVG(d.series) +
+    `<div class="legend"><span><i style="background:var(--accent)"></i>فيديوهات</span><span><i style="background:var(--accent2)"></i>بوستات</span></div>`;
+  $('#dashactivity').innerHTML = d.activity.length ? d.activity.map(i => `
+    <div class="logrow"><b>${i.title}</b> <span class="pill ${i.status==='منشور'?'ok':(i.status==='فشل'||i.status==='مرفوض')?'no':'wait'}">${i.status}</span>
+    ${i.project ? `<button class="ghost small" data-review="${i.project}" style="width:auto;padding:4px 9px;font-size:10.5px">مراجعة</button>` : ''}
+    <div class="hint">${i.platform} • ${i.at}</div></div>`).join('') : '';
+  if(!d.activity.length){
+    $('#dashactivity').replaceChildren(emptyState('list', 'مفيش نشاط لسه', 'أول عملية نشر أو مراجعة هتظهر هنا.'));
+  }
+  window.__dash = d;
+}
+
+/* ---------------- معاينة آخر فيديو ---------------- */
+function openPreview(v){
+  if(!v) return;
+  $('#pvtitle').textContent = v.title || v.id;
+  const longSrc = v.long_preview || v.long_url;
+  const shortSrc = v.short_preview || v.short_url;
+  $('#pvvid').src = shortSrc || longSrc;
+  $('#pvlong').onclick = () => { $('#pvvid').src = longSrc; $('#pvvid').play().catch(()=>{}); };
+  $('#pvshort').onclick = () => { $('#pvvid').src = shortSrc; $('#pvvid').play().catch(()=>{}); };
+  const vd = $('#pvvid');
+  vd.onerror = () => {
+    if(vd.src.endsWith('_preview.mp4')) vd.src = vd.src.replace('_preview.mp4', '.mp4');
+  };
+  $('#preview').classList.remove('hidden');
+  const pv = $('#pvvid');
+  if(QS.get('diag')){
+    const tag = t => { $('#pvtitle').textContent += ' | ' + t; };
+    pv.addEventListener('loadedmetadata', () => tag('dur=' + pv.duration.toFixed(1) + ' rs=' + pv.readyState + ' w=' + pv.videoWidth + ' h=' + pv.videoHeight));
+    pv.addEventListener('error', () => tag('ERR ' + (pv.error ? pv.error.code + ':' + pv.error.message : '?')));
+    pv.muted = true; pv.play().catch(() => tag('playerr'));
+    setTimeout(() => post('/api/playprobe', {id: v.id, rs: pv.readyState, ct: +pv.currentTime.toFixed(2),
+      dur: +(pv.duration || 0).toFixed(2), net: pv.networkState, err: pv.error ? pv.error.code : 0,
+      w: pv.videoWidth, h: pv.videoHeight}), 6000);
+    setTimeout(() => tag('after5s rs=' + pv.readyState + ' ct=' + (pv.currentTime || 0).toFixed(1) + ' net=' + pv.networkState), 5000);
+  }
+}
+$('#pvclose').onclick = () => { $('#pvvid').pause(); $('#preview').classList.add('hidden'); };
+
+/* ---------------- شاشة المراجعة (واحدة لكل التبابات) ---------------- */
+const PLAT = {youtube:'يوتيوب', facebook:'فيسبوك', tiktok:'تيك توك'};
+let RV = null;
+
+function rvPill(status){
+  const cls = (status === 'تمت الموافقة' || status === 'اتنشر') ? 'ok'
+    : (status === 'مرفوض' || status === 'فشل') ? 'no' : 'wait';
+  return `<span class="pill ${cls}">${status || 'مستني موافقتك'}</span>`;
+}
+
+function closeReview(){
+  const v = $('#rvcard').querySelector('video');
+  if(v){ try{ v.pause(); }catch(e){} v.removeAttribute('src'); }
+  $('#rvsheet').classList.add('hidden');
+  document.body.style.overflow = '';
+  RV = null;
+}
+
+async function openReview(id){
+  if(!id) return;
+  RV = null;
+  $('#rvsheet').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  $('#rvcard').innerHTML = `<div class="rvhead"><b>المراجعة</b><button class="ghost small" id="rvclose">إغلاق</button></div>` + skeletonList(2);
+  $('#rvclose').onclick = closeReview;
+  try{
+    const d = await api('/api/review/item?id=' + encodeURIComponent(id));
+    RV = d;
+    renderReviewSheet(d);
+  }catch(e){
+    $('#rvcard').innerHTML = `<div class="rvhead"><b>المراجعة</b><button class="ghost small" id="rvclose">إغلاق</button></div>
+      <div class="msg">${e.message || 'مش قادر أفتح المراجعة'}</div>`;
+    $('#rvclose').onclick = closeReview;
+  }
+}
+
+function renderReviewSheet(d){
+  const isVideo = d.kind === 'video' && (d.long || d.short);
+  const ready = d.platforms_ready || {};
+  const qStatus = (d.queue && d.queue.status) || '';
+  const caps = {};
+  Object.keys(PLAT).forEach(p => {
+    const c = (d.captions || {})[p] || {};
+    caps[p] = c.description || c.caption || (p === 'youtube' ? c.title : '') || '';
+  });
+  let plat = 'youtube';
+  const field = p => p === 'youtube' ? 'description' : 'caption';
+
+  const card = $('#rvcard');
+  card.innerHTML = `
+    <div class="rvhead"><b>${d.title}</b><button class="ghost small" id="rvclose">إغلاق</button></div>
+    <div class="kv"><span>${isVideo ? 'فيديو + كروت + بوست' : 'بوست / كابشن'}</span>${rvPill(qStatus || d.review.status)}</div>
+    ${isVideo ? `<video id="rvvid" controls playsinline preload="metadata" poster="${d.thumbnail || ''}"></video>
+      <div class="row">
+        <button class="ghost small" data-v="short">الشورت${d.short && d.short.duration ? ' • ' + d.short.duration + 'ث' : ''}</button>
+        <button class="ghost small" data-v="long">اللونج${d.long && d.long.duration ? ' • ' + d.long.duration + 'ث' : ''}</button>
+      </div>` : `<div class="hint" style="margin-top:10px">مفيش فيديو للمشروع ده — راجع النص والكابشن بس.</div>`}
+    ${d.cards && d.cards.length ? `<div class="hint" style="margin-top:12px">الكروت (${d.cards.length}) — اسحب لتشوفهم كلهم</div>
+      <div class="rvcards">${d.cards.map(c => `<img src="${c.url}" alt="${c.name}" loading="lazy">`).join('')}</div>` : ''}
+    ${!isVideo && (d.points || []).length ? `<div class="hint" style="margin-top:12px">النقط اللي في الفيديو</div>
+      <ul class="newlist">${d.points.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
+    <div class="hint" style="margin-top:12px">الكابشن — عدّله قبل النشر</div>
+    <div class="qtabs">${Object.keys(PLAT).map(p => `<button class="ghost small ${p===plat?'on':''}" data-plat="${p}">${PLAT[p]}</button>`).join('')}</div>
+    <textarea id="rvcap" style="min-height:160px">${caps[plat]}</textarea>
+    <div class="row"><button class="ghost small" id="rvsavecap">احفظ التعديل</button></div>
+    <div class="hint" style="margin-top:12px">هيتنشر فين؟</div>
+    ${Object.keys(PLAT).map(p => `<label class="plat ${ready[p]?'':'off'}">
+        <input type="checkbox" data-pubplat="${p}" ${ready[p]?'checked':''} ${ready[p]?'':'disabled'}>
+        <span>${PLAT[p]}${ready[p] ? '' : ' — محتاج تسجيل حساب'}</span></label>`).join('')}
+    <div class="rvfoot">
+      <button class="green" id="rvapprove">موافقة للنشر</button>
+      <button class="red" id="rvreject">رفض</button>
+    </div>
+    <div class="msg" id="rvmsg"></div>`;
+
+  $('#rvclose').onclick = closeReview;
+  const capBox = $('#rvcap');
+  const msg = t => { const m = $('#rvmsg'); if(m) m.textContent = t; };
+
+  card.querySelectorAll('[data-plat]').forEach(b => b.onclick = () => {
+    caps[plat] = capBox.value;
+    plat = b.dataset.plat;
+    card.querySelectorAll('[data-plat]').forEach(x => x.classList.toggle('on', x.dataset.plat === plat));
+    capBox.value = caps[plat];
+  });
+
+  if(isVideo){
+    const v = $('#rvvid');
+    const src = p => (p && (p.preview || p.url)) || '';
+    const play = p => { if(!p) return; v.src = src(p); v.load(); v.play().catch(()=>{}); };
+    card.querySelectorAll('[data-v]').forEach(b => b.onclick = () => play(b.dataset.v === 'long' ? d.long : d.short));
+    v.onerror = () => { if(v.src.includes('_preview.mp4')) v.src = v.src.replace('_preview.mp4', '.mp4'); };
+    play(d.short || d.long);
+  }
+
+  $('#rvsavecap').onclick = ev => busy(ev.currentTarget, async () => {
+    const payload = {id: d.id, captions: {}};
+    payload.captions[plat] = {}; payload.captions[plat][field(plat)] = capBox.value;
+    await post('/api/captions', payload);
+    caps[plat] = capBox.value;
+    msg('الكابشن اتحفظ ✓');
+  });
+
+  $('#rvapprove').onclick = ev => busy(ev.currentTarget, async () => {
+    const platforms = [...card.querySelectorAll('[data-pubplat]')].filter(x => x.checked && !x.disabled).map(x => x.dataset.pubplat);
+    const res = await post('/api/review/approve', {id: d.id, platforms});
+    toast('اتوافق — دخل طابور النشر (' + (res.position || 1) + ')', {ok:true});
+    closeReview();
+    loadQueue(); loadState();
+    if(!$('#tab-review').classList.contains('hidden')) loadReview();
+    if(!$('#tab-dashboard').classList.contains('hidden')) loadDashboard();
+  });
+
+  $('#rvreject').onclick = ev => busy(ev.currentTarget, async () => {
+    await post('/api/review/reject', {id: d.id});
+    toast('اترفض: ' + d.title);
+    closeReview(); loadQueue(); loadState();
+    if(!$('#tab-review').classList.contains('hidden')) loadReview();
+  }, 'اترفض');
+}
+
+/* بوست جاهز (صفحة/جروبات) — مراجعة قبل ما يدخل الطابور */
+function openDraftReview(d){
+  $('#rvsheet').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  $('#rvcard').innerHTML = `
+    <div class="rvhead"><b>مراجعة البوست</b><button class="ghost small" id="rvclose">إغلاق</button></div>
+    <div class="kv"><span>${d.channel === 'groups' ? 'بوست جروبات' : 'بوست صفحة'}</span>${rvPill('مستني موافقتك')}</div>
+    <div class="hint" style="margin-top:10px">اقرأ النص وعدّله لو عايز — مفيش نشر قبل موافقتك.</div>
+    <textarea id="rvdraft" style="min-height:230px">${d.text}</textarea>
+    <div class="rvfoot">
+      <button class="green" id="rvapprove">موافقة للنشر</button>
+      <button class="red" id="rvreject">إلغاء</button>
+    </div>
+    <div class="msg" id="rvmsg"></div>`;
+  $('#rvclose').onclick = closeReview;
+  $('#rvreject').onclick = closeReview;
+  $('#rvapprove').onclick = ev => busy(ev.currentTarget, async () => {
+    const text = $('#rvdraft').value.trim();
+    if(!text){ $('#rvmsg').textContent = 'النص فاضي'; return; }
+    const res = await post('/api/review/draft', {title: (d.title || text.split('\n')[0]).slice(0, 70), text, channel: d.channel});
+    toast('دخل طابور النشر — رقم ' + (res.position || 1), {ok:true});
+    closeReview(); loadQueue(); goTab('review');
+  });
+}
+
+/* الأرشيف السحابي */
+const ARCH_STATE = {'محلي وسحابي':'ok','سحابي بس':'wait','محلي بس':'wait','ناقص':'no'};
+
+async function loadArchive(){
+  const box = $('#archivebox');
+  if(!box) return;
+  box.innerHTML = skeletonList(1);
+  let d;
+  try{ d = await api('/api/archive'); }catch(e){ box.textContent = e.message; return; }
+  if(!d.enabled){
+    $('#archhint').textContent = 'الأرشيف مش متظبط — الفيديوهات بتفضل على قرص السيرفر بس، ولو السيرفر اتعاد تشغيل ممكن تضيع.';
+    box.replaceChildren(emptyState('image', 'الأرشيف مقفول',
+      'ظبط TT_ARCHIVE و TT_ARCHIVE_REPO و HF_TOKEN في الإعدادات عشان الفيديوهات تتحفظ على السحابة.'));
+    return;
+  }
+  $('#archhint').textContent = 'متظبط على: ' + ((d.backend && (d.backend.repo || d.backend.path)) || '—');
+  const items = d.items || [];
+  if(!items.length){
+    box.replaceChildren(emptyState('image', 'مفيش مشاريع لسه', 'أول فيديو يتعمل هيترفع هنا تلقائي.'));
+    return;
+  }
+  box.innerHTML = '';
+  items.slice(0, 8).forEach(it => {
+    const row = el(`<div class="queueitem">
+      <div class="kv"><b>${it.title}</b><span class="pill ${ARCH_STATE[it.state] || 'wait'}">${it.state}</span></div>
+      <div class="hint">${it.files} ملف • ${(it.bytes/1048576).toFixed(1)} ميجا${it.archived_at ? ' • اترفع ' + it.archived_at : ''}</div>
+      <div class="row">
+        <button class="ghost small" data-archpush="${it.id}">ارفع للسحابة</button>
+        <button class="ghost small" data-archpull="${it.id}">نزّل من السحابة</button>
+      </div></div>`);
+    row.querySelector('[data-archpush]').onclick = ev => busy(ev.currentTarget, async () => {
+      const r = await post('/api/archive/push', {id: it.id});
+      toast(r.ok ? 'اترفع ' + r.uploaded + ' ملف للسحابة' : (r.error || 'الرفع فشل'), {ok: r.ok});
+      loadArchive();
+    });
+    row.querySelector('[data-archpull]').onclick = ev => busy(ev.currentTarget, async () => {
+      const r = await post('/api/archive/pull', {id: it.id});
+      toast(r.ok ? 'اتنزّل ' + r.restored + ' ملف' : (r.error || 'مفيش حاجة في الأرشيف'), {ok: r.ok});
+      loadArchive();
+    });
+    box.appendChild(row);
+  });
+}
+
+/* طابور النشر */
+async function loadQueue(){
+  const box = $('#queuebox');
+  if(!box) return;
+  let q;
+  try{ q = await api('/api/queue'); }catch(e){ box.textContent = e.message; return; }
+  const counts = q.counts || {};
+  const items = (q.items || []).filter(i => i.status !== 'اتنشر');
+  const head = `<div class="hint">${counts['في طابور النشر'] || 0} مستني النشر • ${counts['اتنشر'] || 0} اتنشر • ${counts['محتاج تسجيل حساب'] || 0} محتاج تسجيل</div>`;
+  box.innerHTML = head;
+  if(!items.length){
+    box.appendChild(emptyState('check', 'طابور النشر فاضي',
+      'أي فيديو أو بوست توافق عليه من أي تاب هيستنى هنا جاهز للنشر.', 'راجع المستني', () => {
+        $('#reviewsearch').value = ''; $('#reviewsearch').dataset.filter = 'pending'; goTab('review');
+      }));
+    return;
+  }
+  const list = el('<div></div>');
+  items.forEach(i => {
+    const row = el(`<div class="queueitem">
+      <div class="kv"><b>${i.title || i.project || 'بوست'}</b>${rvPill(i.status)}</div>
+      <div class="hint">${i.kind === 'video' ? 'فيديو' : 'بوست'} • ${(i.platforms || []).map(x => PLAT[x] || x).join(' + ') || (i.channel === 'groups' ? 'جروبات' : 'صفحة')} • ${i.updated || i.at || ''}</div>
+      <div class="row">
+        ${i.kind === 'video' && i.project ? `<button class="ghost small" data-review="${i.project}">مراجعة</button>`
+          : `<button class="ghost small" data-qview="${i.id}">اقرأ البوست</button>`}
+        <button class="green small" data-qpub="${i.id}">انشر</button>
+      </div></div>`);
+    row.querySelector('[data-qpub]').onclick = ev => busy(ev.currentTarget, async () => {
+      const res = await post('/api/queue/publish', {id: i.id});
+      toast(res.status || res.error || 'خلص', {ok: res.ok});
+      loadQueue(); loadState();
+    });
+    const view = row.querySelector('[data-qview]');
+    if(view) view.onclick = () => {
+      $('#rvsheet').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      $('#rvcard').innerHTML = `<div class="rvhead"><b>${i.title || 'بوست'}</b><button class="ghost small" id="rvclose">إغلاق</button></div>
+        <div class="kv"><span>${i.channel === 'groups' ? 'جروبات' : 'صفحة'}</span>${rvPill(i.status)}</div>
+        <textarea readonly style="min-height:230px">${i.text || ''}</textarea>
+        <div class="rvfoot"><button class="green" id="rvpub2">انشر دلوقتي</button></div>
+        <div class="msg" id="rvmsg"></div>`;
+      $('#rvclose').onclick = closeReview;
+      $('#rvpub2').onclick = ev => busy(ev.currentTarget, async () => {
+        const res = await post('/api/queue/publish', {id: i.id});
+        toast(res.status || res.error || 'خلص', {ok: res.ok});
+        closeReview(); loadQueue();
+      });
+    };
+    list.appendChild(row);
+  });
+  box.appendChild(list);
+}
+
+/* آخر ما اتعمل — للمراجعة من تاب الترندات */
+async function loadRecentReviews(){
+  const box = $('#recentreviews');
+  if(!box) return;
+  box.innerHTML = skeletonList(1);
+  let items = [];
+  try{ items = (await api('/api/projects')).projects.slice(0, 5); }catch(e){ box.textContent = e.message; return; }
+  if(!items.length){
+    box.replaceChildren(emptyState('video', 'مفيش حاجة اتعملت لسه',
+      'اعمل أول فيديو، وبعدها هتلاقيه هنا للمراجعة قبل النشر.'));
+    return;
+  }
+  box.innerHTML = '';
+  items.forEach(it => {
+    const row = el(`<div class="trend">
+      <div style="flex:1"><b>${it.title || it.id}</b><span>${it.long ? 'لونج ' + it.long + 'ث' : 'كابشن بس'}${it.short ? ' • شورت ' + it.short + 'ث' : ''} • ${it.review || ''}</span></div>
+      <button class="ghost small" data-review="${it.id}">مراجعة</button></div>`);
+    box.appendChild(row);
+  });
+}
+
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('[data-review]');
+  if(b){ ev.preventDefault(); openReview(b.dataset.review); }
+});
+
+/* ---------------- شريط الأوامر ---------------- */
+document.querySelectorAll('[data-cmd]').forEach(b => b.onclick = async () => {
+  const cmd = b.dataset.cmd;
+  const msg = t => { const m = $('#cmdmsg'); if(m) m.textContent = t; };
+  const wasOn = b.textContent; b.disabled = true;
+  try{
+    if(cmd === 'videos'){
+      msg('بجيب ترندات مصر وبنتج ٣ فيديوهات...');
+      const res = await post('/api/trends/produce', {region:'مصر', count:3});
+      produced = res.created || [];
+      msg('اتعمل ' + produced.length + ' مشروع — بيتجهزوا دلوقتي، هتلاقيهم في تاب المراجعة');
+      loadState();
+      setTimeout(loadDashboard, 8000);
+    }
+    else if(cmd === 'captionsonly'){
+      msg('بكتب كابشن من ترند مصر...');
+      const res = await post('/api/captions/only', {region:'مصر'});
+      msg('كابشن جاهز: ' + res.title + ' — موجود في تاب المراجعة وتقدر تعدله');
+      loadState();
+    }
+    else if(cmd.startsWith('trend:')){
+      const region = cmd.slice(6);
+      goTab('trends');
+      const rb = document.querySelector('[data-region="'+region+'"]');
+      if(rb) rb.click();
+    }
+    else if(cmd === 'publishall'){
+      msg('ببعت الفيديوهات الموافق عليها لكل المنصات...');
+      const res = await post('/api/publish/all', {});
+      msg(res.message + (res.started && res.started.length ? ' • ' + res.started.join('، ') : ''));
+      setTimeout(loadDashboard, 4000);
+    }
+    else if(cmd === 'publishready'){
+      msg('بجهز بوست الجروبات...');
+      const res = await post('/api/groups/post', {});
+      const ok = (res.results||[]).filter(r=>r.ok).length;
+      msg(ok ? `اتنشر في ${ok} جروب` : 'البوست اتجهز — النشر محتاج تسجيل حساب فيسبوك');
+    }
+    else if(cmd === 'schedule'){
+      msg('بجدول النشر لبكرة...');
+      const res = await post('/api/schedule/tomorrow', {});
+      msg(res.message + (res.created && res.created.length ? ' — أول موعد ' + res.created[0].when.slice(11,16) : ''));
+    }
+    else if(cmd === 'reviewpending'){
+      goTab('review');
+      $('#reviewsearch').value = '';
+      setTimeout(()=>{ $('#reviewsearch').dataset.filter = 'pending'; loadReview(); }, 200);
+    }
+    else if(cmd === 'weekstats'){
+      const w = await api('/api/stats/week');
+      msg(`آخر ٧ أيام: ${w.videos} فيديو، ${w.posts} بوست، ${w.published} منشور — أنشط يوم ${w.best_day}`);
+      $('#dashchart').scrollIntoView({behavior:'smooth', block:'center'});
+    }
+    else if(cmd === 'openlast'){
+      const r = await api('/api/last-video');
+      if(!r.video){ msg('مفيش فيديو جاهز لسه'); }
+      else { msg('بفتح: ' + (r.video.title || r.video.id)); openPreview(r.video); }
+    }
+    else if(cmd === 'cleanup'){
+      const r = await post('/api/cleanup', {});
+      msg(r.count ? 'اتشال ' + r.count + ' مشروع مرفوض (اتنقلوا لسلة _trash)' : 'مفيش مشاريع مرفوضة');
+      loadDashboard();
+    }
+    else if(cmd === 'export'){
+      msg('بينزّل النسخة الاحتياطية...');
+      window.location.href = '/api/export';
+    }
+  }catch(e){ msg('حصل خطأ: ' + e.message); }
+  finally{ b.disabled = false; b.textContent = wasOn; }
+});
+
+/* ---------------- ترندات ---------------- */
+document.querySelectorAll('[data-region]').forEach(b => b.onclick = async () => {
+  $('#trendmsg').textContent = 'بجيب ترندات ' + b.dataset.region + '...';
+  const data = await api('/api/trends?region=' + encodeURIComponent(b.dataset.region));
+  const items = data[b.dataset.region] || [];
+  $('#trendmsg').textContent = items.length + ' ترند — اختار اللي عايزه';
+  $('#trendlist').innerHTML = '';
+  items.forEach(t => {
+    const row = el(`<div class="trend"><input type="checkbox"><div><b>${t.title}</b><span>${t.source||''} ${t.published||''}</span></div></div>`);
+    row.querySelector('input').onchange = e => {
+      const id = t.link || t.title;
+      if(e.target.checked) selectedTrends.push(t); else selectedTrends = selectedTrends.filter(x => (x.link||x.title) !== id);
+    };
+    $('#trendlist').appendChild(row);
+  });
+});
+
+$('#makevideos').onclick = () => busy($('#makevideos'), async () => {
+  const items = selectedTrends.length ? selectedTrends : null;
+  $('#producmsg').textContent = items ? 'بنتج ' + items.length + ' فيديو...' : 'بجيب الترندات وبنتج ٣ فيديوهات...';
+  const res = await post('/api/trends/produce', {region:'مصر', count: items ? items.length : 3, items});
+  produced = res.created || [];
+  $('#producmsg').textContent = 'اتعمل ' + produced.length + ' مشروع — بيتجهزوا في الخلفية';
+  toast('بدأ إنتاج ' + produced.length + ' فيديو — هتلاقيهم في تاب المراجعة', {ok:true});
+  pollProgress(produced.map(p=>p.id));
+});
+
+function pollProgress(ids){
+  if(!ids.length) return;
+  const t0 = Date.now();
+  const tick = async () => {
+    let done = 0, pct = 0;
+    for(const id of ids){
+      try{ const st = await api('/api/status?id='+id); pct += st.percent||0; if(st.stage==='done') done++; }catch(e){}
+    }
+    const avg = pct / ids.length;
+    $('#prog').style.width = Math.round(avg) + '%';
+    if(avg > 3 && avg < 100){
+      const elapsed = (Date.now() - t0) / 1000;
+      const eta = Math.max(1, Math.round(elapsed * (100 - avg) / avg));
+      const msg = $('#producmsg');
+      if(msg) msg.textContent = `${Math.round(avg)}% — باقي حوالي ${eta > 90 ? Math.round(eta/60) + ' دقيقة' : eta + ' ثانية'}`;
+    }
+    if(done < ids.length) setTimeout(tick, 3000);
+    else { $('#producmsg').textContent = 'كل الفيديوهات جاهزة — راجعها في تبويب المراجعة'; loadState(); }
+  };
+  tick();
+}
+
+$('#makecards').onclick = async () => {
+  const ids = produced.length ? produced.map(p=>p.id) : (await api('/api/review')).items.slice(0,3).map(i=>i.id);
+  if(!ids.length){ $('#producmsg').textContent = 'مفيش فيديوهات لسه'; return; }
+  $('#producmsg').textContent = 'بعمل الكروت...';
+  let ok = 0;
+  for(const id of ids){ try{ await post('/api/cards', {id}); ok++; }catch(e){} }
+  $('#producmsg').textContent = `الكروت اتعملت لـ ${ok} فيديو`;
+};
+
+$('#custom').onclick = async () => {
+  const topic = $('#topic').value.trim();
+  const points = $('#points').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!topic){ $('#custommsg').textContent = 'اكتب الموضوع'; return; }
+  let images = [];
+  const files = $('#images').files;
+  if(files && files.length){
+    const fd = new FormData();
+    for(const f of files) fd.append('file', f, f.name);
+    images = (await fetch('/api/upload?project=pending', {method:'POST', body:fd}).then(r=>r.json())).images || [];
+  }
+  const {id} = await post('/api/project', {topic, title: $('#title').value.trim() || topic, points,
+    sources: $('#sources').value.split('\n').map(s=>s.trim()).filter(Boolean), images});
+  produced = [{id, title: topic}];
+  $('#custommsg').textContent = 'بدأ الإنتاج...';
+  pollProgress([id]);
+};
+
+/* ---------------- مراجعة ---------------- */
+async function loadReview(){
+  if(!reviewItems.length) $('#reviewlist').innerHTML = skeletonList(2);
+  const {items} = await api('/api/review');
+  reviewItems = items;
+  renderReview();
+}
+function renderReview(){
+  const q = ($('#reviewsearch').value || '').trim();
+  const onlyPending = $('#reviewsearch').dataset.filter === 'pending';
+  const box = $('#reviewlist'); box.innerHTML = '';
+  let items = reviewItems.filter(it => !q || (it.title||'').includes(q));
+  if(onlyPending) items = items.filter(it => it.review.status !== 'تمت الموافقة');
+  if(!items.length){
+    const card = el('<div class="card"></div>');
+    card.appendChild(emptyState('video', onlyPending ? 'مفيش حاجة مستنية موافقتك' : 'مفيش فيديوهات لسه',
+      onlyPending ? 'كل الفيديوهات اتراجعت. أول ما يخلص فيديو جديد هتلاقيه هنا.'
+                  : 'ابدأ من تاب الترندات: اختار ترند واضغط «اعمل الفيديوهات».',
+      onlyPending ? 'روح للترندات' : 'اعمل ٣ فيديوهات', () => goTab('trends')));
+    box.appendChild(card); return;
+  }
+  items.forEach(it => {
+    const rv = it.review.status;
+    const cls = rv === 'تمت الموافقة' ? 'ok' : rv === 'مرفوض' ? 'no' : 'wait';
+    const card = el(`<div class="card">
+      <div class="kv"><b>${it.title||it.id}</b><span class="pill ${cls}">${rv}</span></div>
+      ${it.long && it.short ? `<img class="thumb" src="/files/${it.id}/cards/thumbnail.jpg">
+      <div class="kv"><span>لونج ${it.long.duration}ث</span><span>شورت ${it.short.duration}ث</span></div>
+      <video controls playsinline preload="none" poster="/files/${it.id}/cards/thumbnail.jpg" src="/files/${it.id}/out/short.mp4"></video>`
+      : '<div class="hint">كابشن بس — مفيش فيديو للمشروع ده. عدّل النص واحفظه.</div>'}
+      <div class="row">
+        <button class="ghost small" data-review="${it.id}">مراجعة كاملة</button>
+        <button class="green small" data-ok>موافقة</button>
+        <button class="red small" data-no>رفض</button>
+      </div>
+      <div class="row"><button class="ghost small" data-long>بدّل لونج / شورت</button></div>
+      <div class="row">
+        <button class="ghost small" data-cards>إعادة الكروت</button>
+        <button class="ghost small" data-voice>إعادة الصوت</button>
+        <button class="ghost small" data-render>إعادة الرندر</button>
+      </div>
+      <div class="hint" style="margin-top:10px">الكابشن (تعديل قبل النشر)</div>
+      <textarea data-cap style="min-height:120px">${(it.captions.youtube.description||'')}</textarea>
+      <div class="row"><button class="ghost small" data-savecap>احفظ الكابشن</button></div>
+      <div class="row"><button class="ghost small" data-pub>انشر بعد الموافقة</button>
+      <a href="/files/${it.id}/out/long.mp4?download" download style="flex:1"><button class="ghost small" style="width:100%">تحميل اللونج</button></a></div>
+      <div class="msg" data-cardmsg></div>
+    </div>`);
+    const m = card.querySelector('[data-cardmsg]');
+    card.querySelector('[data-ok]').onclick = ev => busy(ev.currentTarget, async () => {
+      await post('/api/review', {id: it.id, status:'تمت الموافقة'});
+      toast('اتوافق على: ' + (it.title || it.id), {ok:true}); loadReview(); loadState();
+    });
+    card.querySelector('[data-no]').onclick = ev => busy(ev.currentTarget, async () => {
+      await post('/api/review', {id: it.id, status:'مرفوض'});
+      toast('اترفض: ' + (it.title || it.id)); loadReview(); loadState();
+    });
+    card.querySelector('[data-long]').onclick = () => {
+      const v = card.querySelector('video'); if(!v) return;
+      v.src = v.src.includes('/out/long.mp4') ? `/files/${it.id}/out/short.mp4` : `/files/${it.id}/out/long.mp4`;
+      v.load(); v.play().catch(()=>{});
+    };
+    card.querySelector('[data-cards]').onclick = async () => { m.textContent = 'بيعيد الكروت...'; await post('/api/cards', {id: it.id}); card.querySelector('img.thumb').src = '/files/'+it.id+'/cards/thumbnail.jpg?'+Date.now(); m.textContent = 'الكروت اتحدثت ✓'; };
+    card.querySelector('[data-voice]').onclick = async () => { m.textContent = 'بيعيد الصوت والرندر...'; await post('/api/retry', {id: it.id, step:'voice'}); m.textContent = 'بدأت إعادة الصوت — بيتحدث في الخلفية'; };
+    card.querySelector('[data-render]').onclick = async () => { m.textContent = 'بيعيد الرندر...'; await post('/api/retry', {id: it.id, step:'render'}); m.textContent = 'بدأ الرندر من جديد'; };
+    card.querySelector('[data-savecap]').onclick = async () => {
+      const text = card.querySelector('[data-cap]').value;
+      await post('/api/captions', {id: it.id, captions:{youtube:{description:text}}});
+      m.textContent = 'الكابشن اتحفظ ✓';
+    };
+    card.querySelector('[data-pub]').onclick = async () => {
+      try{
+        const platforms = ['youtube','facebook','tiktok'].filter(p => state[p]);
+        if(!platforms.length){ m.textContent = 'مفيش حساب متصل — سجّل من ⚙'; return; }
+        await post('/api/publish', {id: it.id, platforms});
+        m.textContent = 'بدأ النشر على: ' + platforms.join(' + ');
+      }catch(e){ m.textContent = e.message; }
+    };
+    box.appendChild(card);
+  });
+}
+$('#reviewsearch').addEventListener('input', () => { $('#reviewsearch').dataset.filter=''; renderReview(); });
+
+/* ---------------- جروبات ---------------- */
+async function loadGroups(){
+  const {groups} = await api('/api/groups');
+  const box = $('#grouplist'); box.innerHTML = '';
+  if(!groups.length){
+    box.replaceChildren(emptyState('group', 'مفيش جروبات مسجلة',
+      'ضيف الجروبات اللي بتنشر فيها عشان التطبيق ينشر فيها أوتوماتيك.', 'أضف جروب',
+      () => $('#addgroup').click()));
+    return;
+  }
+  groups.forEach(g => {
+    const row = el(`<div class="trend">
+      <div style="flex:1"><b>${g.name}</b><span>${g.url||'بدون لينك'} • ${g.status||''}</span></div>
+      <button class="ghost small" data-edit>تعديل</button>
+      <button class="red small" data-del>حذف</button></div>`);
+    row.querySelector('[data-edit]').onclick = async () => {
+      const name = prompt('اسم الجروب', g.name); if(name===null) return;
+      const url = prompt('لينك الجروب', g.url || ''); if(url===null) return;
+      const status = prompt('الحالة (منشور / معلق / مرفوض / جديد)', g.status || 'جديد'); if(status===null) return;
+      await post('/api/groups/update', {id: g.id, name, url, status}); loadGroups();
+    };
+    row.querySelector('[data-del]').onclick = async () => {
+      if(!confirm('تحذف ' + g.name + '؟')) return;
+      await post('/api/groups/delete', {id: g.id}); loadGroups();
+    };
+    box.appendChild(row);
+  });
+}
+$('#addgroup').onclick = async () => {
+  const name = prompt('اسم الجروب'); if(!name) return;
+  const url = prompt('لينك الجروب (اختياري)') || '';
+  await post('/api/groups', {name, url, status:'جديد'}); loadGroups();
+};
+$('#postgroups').onclick = async () => {
+  $('#groupmsg').textContent = 'بجهز البوست للمراجعة...';
+  const res = await post('/api/groups/post', {message: $('#grouppost').value.trim() || undefined, prepare: true});
+  $('#grouppost').value = res.message;
+  $('#groupmsg').textContent = 'البوست جاهز — راجعه قبل النشر';
+  openDraftReview({channel:'groups', title:'بوست الجروبات', text: res.message});
+};
+
+/* ---------------- صفحتي ---------------- */
+$('#posttrend').onclick = async () => {
+  $('#pagemsg').textContent = 'بجهز بوست ترند...';
+  const res = await post('/api/page/post', {mode:'trend', prepare:true});
+  $('#pagepreview').value = res.message;
+  $('#pagemsg').textContent = 'البوست جاهز — راجعه قبل النشر';
+  openDraftReview({channel:'page', title:'بوست صفحة — ترند', text: res.message});
+};
+$('#postniche').onclick = async () => {
+  const res = await post('/api/page/post', {mode:'niche', prepare:true});
+  $('#pagepreview').value = res.message;
+  $('#pagemsg').textContent = 'البوست جاهز — راجعه قبل النشر';
+  openDraftReview({channel:'page', title:'بوست صفحة — مجالي', text: res.message});
+};
+$('#postpage').onclick = async () => {
+  const message = $('#pagepreview').value.trim(); if(!message) return;
+  openDraftReview({channel:'page', title:'بوست الصفحة', text: message});
+};
+async function loadAssets(){
+  const {assets} = await api('/api/assets');
+  $('#assets').innerHTML = assets.length ? assets.map(a=>`<div class="kv"><span>${a.name}</span><span class="pill ok">مرفوع</span></div>`).join('')
+    : '';
+  if(!assets.length) $('#assets').replaceChildren(emptyState('image', 'مفيش صورة مرفوعة',
+    'ارفع صورتك مرة واحدة، وكل الكروت هتستخدمها تلقائيًا.'));
+}
+$('#uploadasset').onclick = async () => {
+  const f = $('#assetphoto').files[0];
+  if(!f){ $('#assetmsg').textContent = 'اختار صورة'; return; }
+  const fd = new FormData(); fd.append('file', f, f.name); fd.append('kind','photo');
+  await fetch('/api/assets/upload', {method:'POST', body:fd});
+  $('#assetmsg').textContent = 'اترفعت ✓ هتستخدم في كل الكروت الجديدة'; loadAssets();
+};
+
+/* ---------------- السجل ---------------- */
+async function loadLog(){
+  if(!logItems.length) $('#loglist').innerHTML = skeletonList(2);
+  const [{items}, stats] = await Promise.all([api('/api/log'), api('/api/stats/platforms')]);
+  logItems = items;
+  $('#statsbox').innerHTML = Object.entries(stats.by_platform).map(([p, v]) =>
+    `<div class="kv"><span>${p}</span><span class="pill ok">${v['منشور']||0} منشور</span><span class="pill wait">${v['جاهز للنشر']||0} جاهز</span></div>`).join('');
+  renderLog();
+}
+function renderLog(){
+  const q = ($('#logsearch').value || '').trim();
+  const items = logItems.filter(i => !q || (i.title||'').includes(q) || (i.platform||'').includes(q));
+  $('#loglist').innerHTML = items.length ? items.map(i=>`
+    <div class="logrow"><b>${i.title}</b> <span class="pill ${i.status==='منشور'?'ok':i.status==='مرفوض'||i.status==='فشل'?'no':'wait'}">${i.status}</span>
+    <div class="hint">${i.kind} • ${i.platform} • ${i.at} ${i.url?`• <a href="${i.url}" target="_blank">اللينك</a>`:''}
+      ${i.project ? ` <button class="ghost small" data-review="${i.project}" style="width:auto;padding:3px 8px;font-size:10px">مراجعة</button>` : ''}</div></div>`).join('')
+    : '';
+  if(!items.length) $('#loglist').replaceChildren(emptyState('list', q ? 'مفيش نتائج للبحث ده' : 'السجل فاضي',
+    q ? 'جرّب كلمة تانية.' : 'كل عملية نشر أو مراجعة بتتسجل هنا أول ما تحصل.'));
+}
+$('#logsearch').addEventListener('input', renderLog);
+$('#exportbtn').onclick = () => { window.location.href = '/api/export'; };
+
+/* ---------------- تصفير ---------------- */
+$('#resetall').onclick = async () => {
+  if(!confirm('هيتمسح السجل والملاحظات، وكل المشاريع الحالية هتتنقل لسلة _trash (مش بتتحذف). متأكد؟')) return;
+  const r = await post('/api/reset', {scope:'all'});
+  $('#resetmsg').textContent = `اتمسح ${r.log} عملية و${r.notes} تنبيه، واتنقل ${r.projects.length} مشروع لسلة _trash`;
+  loadState(); loadDashboard();
+};
+$('#resetlog').onclick = async () => {
+  if(!confirm('هيمسح السجل والملاحظات بس، الفيديوهات هتفضل زي ما هي. متأكد؟')) return;
+  const r = await post('/api/reset', {scope:'log'});
+  $('#resetmsg').textContent = `اتمسح ${r.log} عملية و${r.notes} تنبيه`;
+  loadState(); loadDashboard();
+};
+
+/* ---------------- القفل ---------------- */
+let lockInfo = {has_pin:false, locked:false};
+function showLock(){ $('#lock').classList.remove('hidden'); setTimeout(()=>$('#lockpin').focus(), 200); }
+function hideLock(){ $('#lock').classList.add('hidden'); $('#lockmsg').textContent = ''; $('#lockpin').value = ''; }
+
+async function loadLock(){
+  lockInfo = await api('/api/lock/status');
+  $('#lockhint').textContent = lockInfo.has_pin
+    ? 'الرقم السري مفعّل — التطبيق بيطلبه أول ما يتفتح.'
+    : 'مفيش رقم سري. لو حطيت رقم، التطبيق هيطلبه أول ما يتفتح.';
+  if(lockInfo.locked) showLock(); else hideLock();
+}
+$('#lockgo').onclick = async () => {
+  const pin = $('#lockpin').value.trim();
+  if(!pin){ $('#lockmsg').textContent = 'اكتب الرقم'; return; }
+  try{
+    await post('/api/unlock', {pin});
+    hideLock(); toast('أهلاً بيك', {ok:true});
+    loadState(); loadDashboard(); loadLock();
+  }catch(e){ $('#lockmsg').textContent = e.message || 'الرقم غلط'; }
+};
+$('#lockpin').addEventListener('keydown', e => { if(e.key === 'Enter') $('#lockgo').click(); });
+
+$('#setpin').onclick = async () => {
+  const pin = $('#newpin').value.trim();
+  if(pin.length < 4){ $('#pinmsg').textContent = 'الرقم لازم ٤ أرقام على الأقل'; return; }
+  await busy($('#setpin'), () => post('/api/lock/set', {pin}), 'اتحفظ');
+  $('#newpin').value = ''; $('#pinmsg').textContent = 'الرقم السري اتفعّل ✓'; loadLock();
+};
+$('#removepin').onclick = async () => {
+  const pin = prompt('اكتب الرقم السري الحالي عشان تشيله');
+  if(!pin) return;
+  try{ await post('/api/lock/remove', {pin}); $('#pinmsg').textContent = 'اتشال ✓'; loadLock(); }
+  catch(e){ $('#pinmsg').textContent = e.message; }
+};
+$('#locknow').onclick = async () => {
+  if(!lockInfo.has_pin){ toast('مفيش رقم سري متسجل — حط رقم الأول', {error:true}); return; }
+  await post('/api/lock/now', {}); showLock();
+};
+
+/* ---------------- النسخ الاحتياطية وسجل الأخطاء ---------------- */
+async function loadBackups(){
+  try{
+    const {items} = await api('/api/backups');
+    $('#backuplist').innerHTML = items.length ? items.map(b =>
+      `<div class="kv"><span>${b.name}</span><span class="pill ok">${b.kb} كيلو</span></div>`).join('')
+      : '';
+    if(!items.length){
+      $('#backuplist').replaceChildren(emptyState('list', 'مفيش نسخ لسه',
+        'النسخة التلقائية بتتعمل كل يوم. تقدر تعمل واحدة دلوقتي.', 'اعمل نسخة', () => $('#backupnow').click()));
+    }
+  }catch(e){}
+}
+$('#backupnow').onclick = async () => {
+  const r = await busy($('#backupnow'), () => post('/api/backup/now', {}), 'اتعملت');
+  toast('نسخة احتياطية: ' + r.file, {ok:true}); loadBackups();
+};
+$('#export2').onclick = () => { window.location.href = '/api/export'; };
+$('#loadlogs').onclick = async () => {
+  const {lines, kb} = await busy($('#loadlogs'), () => api('/api/logs'));
+  const box = $('#logbox'); box.classList.remove('hidden');
+  box.textContent = lines.length ? lines.join('\n') : 'مفيش أخطاء متسجلة ✓';
+  $('#loghint').textContent = 'حجم السجل: ' + kb + ' كيلو بايت';
+};
+
+/* ---------------- إيه الجديد ---------------- */
+const WHATS_NEW = {
+  version: '1.3.0',
+  items: [
+    'شاشة مراجعة واحدة لكل حاجة: الفيديو بيشتغل، الكروت بتتعرض، والكابشن بيتعدّل قبل النشر.',
+    'زرار «مراجعة» في كل تاب: الرئيسية، الترندات، المراجعة، الجروبات، صفحتي، والسجل.',
+    '«موافقة للنشر» بتنقل الفيديو أو البوست لطابور النشر، ولسه مفيش نشر قبل موافقتك.',
+    'بوستات الصفحة والجروبات بقت بتتفتح للمراجعة قبل ما تتنشر.',
+    'شاشة داشبورد جديدة بملخص اليوم وكروت المنصات وشارت آخر ٧ أيام.',
+    'شريط أوامر واحد منظم: إنتاج / نشر / متابعة وإدارة، وكلها شغالة.',
+    'قفل برقم سري + تشفير التوكنز على القرص.',
+    'نسخة احتياطية تلقائية كل يوم على السيرفر.',
+    'سجل أخطاء داخلي تقدر تقراه من الإعدادات.',
+    'نسخة معاينة خفيفة للفيديوهات عشان تفتح بسرعة على الموبايل.',
+    'إعادة محاولة تلقائية للصوت والرندر لو الشبكة قطعت.',
+    'أيقونات وسبلاش سكرين حقيقية، والتطبيق بيفتح من غير نت.',
+    'حالات فاضية وتحميل واضحة في كل تاب، ورسائل خطأ بالعربي مع زرار حل.'
+  ]
+};
+$('#openwhatsnew').onclick = () => {
+  $('#wnver').textContent = 'الإصدار ' + WHATS_NEW.version;
+  $('#wnlist').innerHTML = WHATS_NEW.items.map(t => `<li>${t}</li>`).join('');
+  $('#whatsnew').classList.remove('hidden');
+  localStorage.setItem('tt_seen_version', WHATS_NEW.version);
+};
+$('#wnclose').onclick = () => $('#whatsnew').classList.add('hidden');
+
+/* ---------------- الترحيب (أول مرة) ---------------- */
+const ONBOARD = [
+  {icon:'<svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M8 7V5h8v2"/><circle cx="12" cy="13" r="2.2"/></svg>',
+   title:'أهلاً في تكنو تك ستوديو', text:'التطبيق بيعمل الفيديو كامل من الترند لحد النشر: سكربت، صوت، كروت، لونج وشورت، وكابشن.',
+   btn:'يلا نبدأ', action: () => {}},
+  {icon:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>',
+   title:'١) سجّل حساباتك', text:'من الإعدادات (الترس) حط توكنز يوتيوب وتيك توك وفيسبوك. الخطوات في دليل الاستخدام. من غيرهم التطبيق بيعمل الفيديوهات بس مش بينشر.',
+   btn:'افتح الإعدادات', action: () => $('#settings').classList.remove('hidden')},
+  {icon:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-5 4 4 3-3 4 4"/></svg>',
+   title:'٢) ارفع صورتك', text:'صورة واحدة بتتحط على كل الكروت. من تاب «صفحتي» ارفع صورتك واللوجو.',
+   btn:'ارفع الصورة', action: () => { $('#settings').classList.add('hidden'); goTab('page'); }},
+  {icon:'<svg viewBox="0 0 24 24"><path d="M12 3c2.2 3 4.2 4.8 4.2 8a4.2 4.2 0 0 1-8.4 0c0-1.6.6-2.7 1.6-3.7.2 1.6.6 2.6 1.6 3.3.9-2.3.9-4.6 1-7.6z"/><path d="M8 18.5h8"/></svg>',
+   title:'٣) اعمل أول فيديو', text:'من تاب الترندات اختار ترند واضغط «اعمل الفيديوهات». الفيديو بيظهر في تاب المراجعة، تراجعه وتوافق، وبعدها ينشر.',
+   btn:'روح للترندات', action: () => { $('#settings').classList.add('hidden'); goTab('trends'); }}
+];
+let obStep = 0;
+function renderOnboard(){
+  const st = ONBOARD[obStep];
+  const card = $('#onboardcard');
+  card.innerHTML = `
+    <div class="steps">${ONBOARD.map((_,i)=>`<i class="${i<=obStep?'on':''}"></i>`).join('')}</div>
+    <div class="ob">
+      <div class="big">${st.icon}</div>
+      <h3>${st.title}</h3>
+      <p>${st.text}</p>
+    </div>
+    <div class="row">
+      <button id="obnext">${st.btn}</button>
+      <button class="ghost small" id="obskip">تخطي</button>
+    </div>`;
+  $('#obnext').onclick = () => {
+    st.action();
+    if(obStep < ONBOARD.length - 1){ obStep++; renderOnboard(); }
+    else finishOnboard();
+  };
+  $('#obskip').onclick = finishOnboard;
+}
+function finishOnboard(){
+  localStorage.setItem('tt_onboard', '1');
+  $('#onboard').classList.add('hidden');
+}
+
+/* ---------------- إعدادات الحسابات ---------------- */
+$('#opensettings').onclick = () => $('#settings').classList.remove('hidden');
+$('#closesettings').onclick = () => $('#settings').classList.add('hidden');
+$('#savecfg').onclick = () => busy($('#savecfg'), async () => {
+  await post('/api/config', {
+    youtube:{client_id:$('#yt_id').value, client_secret:$('#yt_secret').value, refresh_token:$('#yt_refresh').value},
+    facebook:{page_id:$('#fb_id').value, page_access_token:$('#fb_token').value, user_access_token:$('#fb_user').value},
+    tiktok:{access_token:$('#tt_token').value},
+    llm:{api_key:$('#llm_key').value}
+  });
+  $('#cfgmsg').textContent = 'اتحفظ ✓'; toast('الحسابات اتحفظت (متشفرة على السيرفر)', {ok:true}); loadState();
+});
+
+/* ---------------- رفع الملفات ---------------- */
+document.getElementById('images').addEventListener('change', e => {
+  const n = e.target.files.length, lab = document.getElementById('imagesLabel');
+  lab.textContent = n ? `اتاختار ${n} صورة ✓` : 'اختار صور المشاهد من الموبايل';
+  lab.classList.toggle('has', !!n);
+});
+document.getElementById('assetphoto').addEventListener('change', e => {
+  const f = e.target.files[0], lab = document.getElementById('assetLabel');
+  lab.textContent = f ? `اتاختارت: ${f.name}` : 'اختار صورة من الموبايل';
+  lab.classList.toggle('has', !!f);
+});
+
+(async () => {
+  try{ await loadLock(); }catch(e){}
+  if(lockInfo.locked) return;          // مقفول: بنستنى الرقم
+  loadState(); loadDashboard(); loadBackups();
+  api('/api/health').then(h => { $('#appver').textContent = h.version; }).catch(()=>{});
+  if(!localStorage.getItem('tt_onboard') && !QS.get('nointro')){ renderOnboard(); $('#onboard').classList.remove('hidden'); }
+  else if(localStorage.getItem('tt_seen_version') !== WHATS_NEW.version && !QS.get('nover')){
+    setTimeout(() => { $('#openwhatsnew').click(); }, 1500);
+  }
+})();
+if(QS.get('scroll')) setTimeout(()=>window.scrollTo(0, +QS.get('scroll')), 700);
+if(QS.get('news')) setTimeout(()=>{ const b=$('#openwhatsnew'); if(b) b.click(); }, 900);
+if(QS.get('cmd')) setTimeout(()=>{ const b=document.querySelector('[data-cmd="'+QS.get('cmd')+'"]'); if(b) b.click(); }, 1200);
+if(QS.get('preview')) setTimeout(()=>{ api('/api/last-video').then(r=>openPreview(r.video)).catch(()=>{}); }, 900);
+if(location.hash === '#settings'){ $('#settings').classList.remove('hidden'); }
+else if(location.hash && location.hash.length > 1) goTab(location.hash.slice(1));
+if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+</script>
+</body>
+</html>

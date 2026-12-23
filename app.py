@@ -1,0 +1,980 @@
+"""تكنو تك ستوديو — سيرفر التطبيق (ويب آب للموبايل).
+
+تشغيل:  python3 app.py            →  http://0.0.0.0:8756
+"""
+from __future__ import annotations
+
+import json
+import mimetypes
+import os
+import re
+import threading
+import time
+import traceback
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from datetime import date, timedelta
+
+from ttstudio import backups, logs, secure
+from ttstudio import captions as captions_mod
+from ttstudio import cards as cards_mod
+from ttstudio import config as cfgmod
+from ttstudio import dash, gate
+from ttstudio import pipeline, publish, review as review_mod, scheduler, social, store, trends, vault
+from ttstudio import script as script_mod
+
+ROOT = Path(__file__).resolve().parent
+UI = ROOT / "ui"
+PROJECTS = ROOT / "projects"
+PROJECTS.mkdir(exist_ok=True)
+
+APP_VERSION = "1.3.0"
+STARTED = time.time()
+
+JOBS: dict[str, threading.Thread] = {}
+LOCK = threading.Lock()
+PLAYPROBE: dict = {}
+
+
+def new_project_id() -> str:
+    return time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
+
+
+def run_project(pid: str, spec: dict) -> None:
+    pd = PROJECTS / pid
+    try:
+        pipeline.prepare(pd, spec, cfgmod.load_config())
+        pipeline.render_all(pd, cfgmod.load_config())
+        try:
+            if vault.enabled():
+                vault.push(PROJECTS, pid)
+        except Exception as exc:  # noqa: BLE001
+            logs.log_error("archive push بعد الرندر", exc, note=pid)
+        store.set_review(pid, "بانتظار المراجعة")
+        store.notify(f"فيديو جاهز للمراجعة: {spec.get('title') or spec.get('topic')}")
+    except Exception:  # noqa: BLE001
+        err = traceback.format_exc()[-1500:]
+        (pd / "status.json").write_text(json.dumps(
+            {"stage": "error", "percent": 100, "message": "حصل خطأ أثناء الإنتاج", "error": err},
+            ensure_ascii=False), "utf-8")
+        store.notify("فشل إنتاج فيديو — افتح المشروع وشوف الخطأ", "error")
+    finally:
+        with LOCK:
+            JOBS.pop(pid, None)
+
+
+def regenerate_cards(pid: str) -> dict:
+    pd = PROJECTS / pid
+    prep_path = pd / "prep.json"
+    if not prep_path.exists():
+        return {"error": "المشروع لسه ما اتجهزش"}
+    cfg = cfgmod.load_config()
+    prep = json.loads(prep_path.read_text("utf-8"))
+    scr = prep["script"]
+    long_size = tuple(cfg["render"]["long_size"])
+    short_size = tuple(cfg["render"]["short_size"])
+    kicker = f"{cfg['channel']['name']} • {cfg['channel'].get('tagline', '')}"
+    cards_mod.opening_card(cfg, scr["title"], kicker, long_size).save(pd / "cards" / "opening_long.png")
+    cards_mod.opening_card(cfg, scr["title"], kicker, short_size).save(pd / "cards" / "opening_short.png")
+    cards_mod.thumbnail(cfg, scr["title"]).save(pd / "cards" / "thumbnail.jpg", quality=92)
+    cards_mod.end_card(cfg, long_size).save(pd / "cards" / "end_long.png")
+    cards_mod.end_card(cfg, short_size).save(pd / "cards" / "end_short.png")
+    for i, seg in enumerate(prep["segments"]):
+        if seg["kind"] == "scene" and seg.get("image"):
+            cards_mod.scene_frame(seg["image"], long_size, cfg, headline=seg.get("headline"),
+                                  seed=i).save(pd / "frames" / f"long_{i:02d}.png")
+            cards_mod.scene_frame(seg["image"], short_size, cfg, headline=seg.get("headline"),
+                                  seed=i).save(pd / "frames" / f"short_{i:02d}.png")
+    return {"ok": True, "cards": {
+        "opening": f"/files/{pid}/cards/opening_long.png",
+        "opening_short": f"/files/{pid}/cards/opening_short.png",
+        "thumbnail": f"/files/{pid}/cards/thumbnail.jpg",
+        "end": f"/files/{pid}/cards/end_long.png"}}
+
+
+def retry_stage(pid: str, step: str) -> None:
+    pd = PROJECTS / pid
+    spec = json.loads((pd / "spec.json").read_text("utf-8")) if (pd / "spec.json").exists() else {}
+    try:
+        if step in ("voice", "prepare"):
+            if step == "voice":
+                for f in (pd / "audio").glob("*.mp3"):
+                    f.unlink()
+            (pd / "status.json").write_text(json.dumps(
+                {"stage": "prepare", "percent": 5, "message": "بيعيد التجهيز..."}, ensure_ascii=False), "utf-8")
+            pipeline.prepare(pd, spec, cfgmod.load_config())
+            pipeline.render_all(pd, cfgmod.load_config())
+        elif step == "cards":
+            (pd / "status.json").write_text(json.dumps(
+                {"stage": "cards", "percent": 20, "message": "بيعيد الكروت..."}, ensure_ascii=False), "utf-8")
+            regenerate_cards(pid)
+        elif step == "render":
+            (pd / "status.json").write_text(json.dumps(
+                {"stage": "render", "percent": 30, "message": "بيعيد الرندر..."}, ensure_ascii=False), "utf-8")
+            pipeline.render_all(pd, cfgmod.load_config())
+        store.notify(f"إعادة المحاولة ({step}) خلصت: {pid}")
+    except Exception:  # noqa: BLE001
+        (pd / "status.json").write_text(json.dumps(
+            {"stage": "error", "percent": 100, "message": "فشلت إعادة المحاولة",
+             "error": traceback.format_exc()[-1200:]}, ensure_ascii=False), "utf-8")
+        store.notify(f"فشلت إعادة المحاولة ({step})", "error")
+
+
+def parse_multipart(body: bytes, boundary: bytes):
+    fields, files = {}, []
+    for part in body.split(b"--" + boundary):
+        if b"Content-Disposition" not in part:
+            continue
+        head, _, data = part.partition(b"\r\n\r\n")
+        head_s = head.decode("utf-8", "replace")
+        name = re.search(r'name="([^"]*)"', head_s)
+        fname = re.search(r'filename="([^"]*)"', head_s)
+        data = data.rstrip(b"\r\n")
+        if fname and fname.group(1):
+            files.append((fname.group(1), data))
+        elif name:
+            fields[name.group(1)] = data.decode("utf-8", "replace")
+    return fields, files
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "TechnoStudio/1.1"
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *args):
+        pass
+
+    # ------------------------------------------------------------ helpers
+    def _json(self, obj, code=200, headers: dict | None = None):
+        body = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    # ------------------------------------------------------------ قفل PIN
+    def _session_token(self) -> str | None:
+        raw = self.headers.get("Cookie") or ""
+        for part in raw.split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == "tt_sess":
+                return v
+        return None
+
+    def _locked(self) -> bool:
+        cfg = cfgmod.load_config()
+        sec = cfg.get("security", {})
+        if not sec.get("pin_enabled") or not sec.get("pin_hash"):
+            return False
+        return not secure.session_ok(self._session_token())
+
+    OPEN_PREFIXES = ("/", "/index.html", "/manifest.webmanifest", "/sw.js", "/offline.html",
+                     "/icons/", "/assets/", "/api/lock/status", "/api/unlock")
+
+    # ---------------------------------------------------------- بوابة الدخول العامة
+    def _client_ip(self) -> str:
+        for h in ("cf-connecting-ip", "x-forwarded-for", "x-real-ip"):
+            v = self.headers.get(h)
+            if v:
+                return v.split(",")[0].strip()
+        return self.client_address[0]
+
+    def _gate_cookie(self) -> str | None:
+        raw = self.headers.get("Cookie") or ""
+        for part in raw.split(";"):
+            if "=" in part:
+                k, v = part.split("=", 1)
+                if k.strip() == gate.COOKIE:
+                    return v.strip()
+        return None
+
+    def _gate_ok(self) -> bool:
+        if not gate.enabled():
+            return True
+        key = gate.access_key()
+        return gate.cookie_ok(self._gate_cookie(), key)
+
+    def _blocked_by_gate(self) -> bool:
+        if self._gate_ok():
+            return False
+        path = urlparse(self.path).path
+        if gate.whitelisted(path):
+            return False
+        if path.startswith("/api/"):
+            self._json({"error": "السيرفر محمي — ادخل بمفتاح الدخول الأول",
+                        "gate": True,
+                        "fix": "افتح /__gate في المتصفح واكتب مفتاح الدخول"}, 401)
+            return True
+        body = gate.page().encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+        return True
+
+    def _handle_gate_post(self) -> None:
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length).decode("utf-8", "replace") if length else ""
+        from urllib.parse import parse_qs
+        given = (parse_qs(raw).get("key") or [""])[0]
+        ip = self._client_ip()
+        if gate.rate_limited(ip):
+            body = gate.page("محاولات كتير — استنى دقيقة وجرّب تاني").encode("utf-8")
+            self.send_response(429)
+        elif gate.key_matches(given, gate.access_key()):
+            body = b"ok"
+            self.send_response(303)
+            self.send_header("Location", "/")
+            secure = ("; Secure" if (self.headers.get("X-Forwarded-Proto") == "https"
+                                     or self.headers.get("cf-connecting-ip")) else "")
+            self.send_header("Set-Cookie",
+                             f"{gate.COOKIE}={gate.make_cookie(gate.access_key())}; "
+                             f"Path=/; Max-Age={gate.COOKIE_DAYS * 86400}; HttpOnly; SameSite=Lax{secure}")
+        else:
+            logs.log_error("gate: محاولة دخول بمفتاح غلط", None, note="ip=" + ip)
+            body = gate.page("المفتاح غلط").encode("utf-8")
+            self.send_response(403)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _blocked_when_locked(self) -> bool:
+        path = urlparse(self.path).path
+        if path == "/" or path.startswith(self.OPEN_PREFIXES[1:]):
+            return False
+        if not self._locked():
+            return False
+        self._json({"error": "التطبيق مقفول", "locked": True}, 401)
+        return True
+
+    def _file(self, path: Path, ctype: str | None = None, download: bool = False):
+        if not path.exists() or path.is_dir():
+            self.send_error(404)
+            return
+        size = path.stat().st_size
+        ctype = ctype or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        rng = self.headers.get("Range")
+        start, end, code = 0, size - 1, 200
+        if rng:
+            m = re.match(r"bytes=(\d*)-(\d*)", rng.strip())
+            if m:
+                if m.group(1):
+                    start = int(m.group(1))
+                    if m.group(2):
+                        end = min(int(m.group(2)), size - 1)
+                elif m.group(2):                      # bytes=-500 (آخر 500 بايت)
+                    start = max(0, size - int(m.group(2)))
+                if start >= size or start > end:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                code = 206
+        length = end - start + 1
+        if self.command == "HEAD":
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(length))
+            self.send_header("Accept-Ranges", "bytes")
+            if code == 206:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.end_headers()
+            return
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(length))
+        self.send_header("Accept-Ranges", "bytes")
+        if code == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        if path.suffix.lower() in (".html", ".webmanifest") or path.name == "sw.js":
+            self.send_header("Cache-Control", "no-cache, must-revalidate")
+        else:
+            self.send_header("Cache-Control", "public, max-age=3600")
+        if download:
+            self.send_header("Content-Disposition", f'attachment; filename="{path.name}"')
+        self.end_headers()
+        with open(path, "rb") as fh:
+            fh.seek(start)
+            remaining = length
+            while remaining > 0:
+                chunk = fh.read(min(262144, remaining))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    # ------------------------------------------------------------ GET
+    def do_GET(self):
+        try:
+            if self._blocked_by_gate():
+                return
+            if self._blocked_when_locked():
+                return
+            return self._route_get()
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except Exception as exc:  # noqa: BLE001
+            logs.log_error(f"GET {self.path}", exc)
+            try:
+                self._json({"error": "حصل خطأ في السيرفر", "detail": str(exc)[:300],
+                            "fix": "جرّب تاني، ولو اتكرر افتح سجل الأخطاء من الإعدادات"}, 500)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _route_get(self):
+        u = urlparse(self.path)
+        p = u.path
+        if p in ("/", "/index.html"):
+            return self._file(UI / "index.html", "text/html; charset=utf-8")
+        if p == "/offline.html":
+            return self._file(UI / "offline.html", "text/html; charset=utf-8")
+        if p == "/manifest.webmanifest":
+            return self._file(UI / "manifest.webmanifest", "application/manifest+json")
+        if p == "/sw.js":
+            return self._file(UI / "sw.js", "text/javascript")
+        if p.startswith("/icons/"):
+            return self._file(UI / p.lstrip("/"))
+        if p == "/api/state":
+            cfg = cfgmod.load_config()
+            return self._json({
+                "channel": cfg["channel"], "voice": cfg["voice"]["name"],
+                "llm": bool(cfg["llm"].get("api_key")),
+                "youtube": publish.youtube_ready(cfg),
+                "facebook": publish.facebook_ready(cfg),
+                "tiktok": publish.tiktok_ready(cfg),
+                "stats": store.stats_today(PROJECTS),
+                "notes": store.notes(8),
+            })
+        if p == "/api/trends":
+            qs = parse_qs(u.query)
+            region = (qs.get("region") or ["all"])[0]
+            if region == "all":
+                return self._json(trends.all_regions())
+            return self._json({region: trends.fetch_trends(region)})
+        if p == "/api/status":
+            pid = (parse_qs(u.query).get("id") or [""])[0]
+            pd = PROJECTS / pid
+            st = {"stage": "unknown", "percent": 0, "message": ""}
+            if (pd / "status.json").exists():
+                st = json.loads((pd / "status.json").read_text("utf-8"))
+            if (pd / "manifest.json").exists():
+                st["manifest"] = json.loads((pd / "manifest.json").read_text("utf-8"))
+                st["review"] = store.review_of(pid)
+            if (pd / "publish_result.json").exists():
+                st["publish"] = json.loads((pd / "publish_result.json").read_text("utf-8"))
+            return self._json(st)
+        if p == "/api/projects":
+            items = []
+            for d in sorted(PROJECTS.iterdir(), reverse=True):
+                if not d.is_dir():
+                    continue
+                st, man = {}, {}
+                if (d / "status.json").exists():
+                    st = json.loads((d / "status.json").read_text("utf-8"))
+                if (d / "manifest.json").exists():
+                    man = json.loads((d / "manifest.json").read_text("utf-8"))
+                items.append({"id": d.name, "title": man.get("title") or st.get("message", ""),
+                              "stage": st.get("stage"), "percent": st.get("percent", 0),
+                              "long": (man.get("long") or {}).get("duration"),
+                              "short": (man.get("short") or {}).get("duration"),
+                              "review": store.review_of(d.name)["status"]})
+            return self._json({"projects": items})
+        if p == "/api/review":
+            items = []
+            for d in sorted(PROJECTS.iterdir(), reverse=True):
+                if not d.is_dir() or not (d / "manifest.json").exists():
+                    continue
+                man = json.loads((d / "manifest.json").read_text("utf-8"))
+                items.append({"id": d.name, "title": man.get("title"), "long": man.get("long"),
+                              "short": man.get("short"), "cards": man.get("cards"),
+                              "review": store.review_of(d.name), "captions": man.get("captions")})
+            return self._json({"items": items})
+        if p == "/api/archive":
+            return self._json(vault.overview(PROJECTS))
+        if p == "/api/review/item":
+            pid = (parse_qs(u.query).get("id") or [""])[0]
+            try:
+                return self._json(review_mod.detail(PROJECTS, pid, cfgmod.load_config()))
+            except FileNotFoundError:
+                return self._json({"error": "المشروع مش موجود", "detail": pid,
+                                   "fix": "ارجع لتاب المراجعة واختار فيديو موجود"}, 404)
+        if p == "/api/queue":
+            return self._json(review_mod.queue_view(PROJECTS, cfgmod.load_config()))
+        if p == "/api/settings":
+            return self._json({"ui": cfgmod.load_config().get("ui", {})})
+        if p == "/api/export":
+            data = store.load()
+            projects = []
+            for d in sorted(PROJECTS.iterdir(), reverse=True):
+                if d.is_dir():
+                    man = {}
+                    if (d / "manifest.json").exists():
+                        man = json.loads((d / "manifest.json").read_text("utf-8"))
+                    projects.append({"id": d.name, "title": man.get("title"),
+                                     "review": store.review_of(d.name)["status"],
+                                     "long": (man.get("long") or {}).get("duration"),
+                                     "short": (man.get("short") or {}).get("duration")})
+            bundle = {"exported_at": time.strftime("%Y-%m-%d %H:%M"), "settings": cfgmod.load_config().get("ui", {}),
+                      "groups": data["groups"], "log": data["log"], "notes": data["notes"],
+                      "projects": projects}
+            body = json.dumps(bundle, ensure_ascii=False, indent=2).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Disposition", 'attachment; filename="technotech-backup.json"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if p == "/api/stats/platforms":
+            items = store.log_items(400)
+            agg: dict[str, dict] = {}
+            for i in items:
+                a = agg.setdefault(i["platform"], {"منشور": 0, "جاهز للنشر": 0, "مرفوض": 0, "فشل": 0})
+                a[i["status"]] = a.get(i["status"], 0) + 1
+            cfg = cfgmod.load_config()
+            return self._json({"by_platform": agg,
+                               "tokens": {"youtube": publish.youtube_ready(cfg),
+                                          "facebook": publish.facebook_ready(cfg),
+                                          "tiktok": publish.tiktok_ready(cfg)}})
+        if p == "/api/lock/status":
+            cfg = cfgmod.load_config()
+            sec = cfg.get("security", {})
+            return self._json({"has_pin": bool(sec.get("pin_hash")),
+                               "locked": self._locked()})
+        if p == "/api/logs":
+            return self._json({"lines": logs.tail(200), "kb": logs.size_kb()})
+        if p == "/app.apk":
+            apk = ROOT / "android-app" / "build" / "technotech-1.3.0.apk"
+            if not apk.exists():
+                return self._json({"error": "ملف الـ APK مش موجود على السيرفر",
+                                   "fix": "ابنيه من مجلد android-app بالأمر ./build_apk.sh"}, 404)
+            return self._file(apk, "application/vnd.android.package-archive", download=True)
+        if p == "/api/backups":
+            return self._json({"items": backups.listing()})
+        if p == "/api/health":
+            return self._json({"ok": True, "version": APP_VERSION,
+                               "uptime_s": int(time.time() - STARTED),
+                               "projects": sum(1 for d in PROJECTS.iterdir()
+                                               if d.is_dir() and not d.name.startswith("_")),
+                               "errors_logged_kb": logs.size_kb()})
+        if p == "/api/playprobe":
+            return self._json(PLAYPROBE)
+        if p == "/api/dashboard":
+            return self._json(dash.dashboard(PROJECTS, cfgmod.load_config()))
+        if p == "/api/stats/week":
+            return self._json(dash.week_totals(PROJECTS))
+        if p == "/api/last-video":
+            d = dash.dashboard(PROJECTS, cfgmod.load_config())
+            return self._json({"video": d.get("last_video")})
+        if p == "/api/groups":
+            return self._json({"groups": store.groups()})
+        if p == "/api/log":
+            return self._json({"items": store.log_items()})
+        if p == "/api/notes":
+            return self._json({"items": store.notes()})
+        if p == "/api/schedule":
+            return self._json({"items": scheduler.list_all()})
+        if p == "/api/assets":
+            d = ROOT / "assets"
+            out = []
+            for sub in ("photos", "fonts", ""):
+                base = d / sub if sub else d
+                if base.exists():
+                    for f in base.glob("*"):
+                        if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
+                            out.append({"path": str(f.relative_to(ROOT)), "name": f.name})
+            return self._json({"assets": out})
+        if p.startswith("/assets/"):
+            return self._file(ROOT / p.lstrip("/"))
+        if p.startswith("/files/"):
+            rest = p[len("/files/"):]
+            pid, _, sub = rest.partition("/")
+            target = (PROJECTS / pid / sub).resolve()
+            if not str(target).startswith(str(PROJECTS.resolve())):
+                return self.send_error(403)
+            if not target.exists() and vault.enabled():
+                vault.ensure_local(PROJECTS, pid, sub)
+                if not target.exists():
+                    return self._json({"error": "الملف مش موجود — لا محليًا ولا في الأرشيف",
+                                       "file": f"{pid}/{sub}",
+                                       "fix": "افتح تاب المراجعة واضغط «نزّل من الأرشيف»"}, 404)
+            return self._file(target, download="download" in (u.query or ""))
+        self.send_error(404)
+
+    # ------------------------------------------------------------ POST
+    def do_POST(self):
+        try:
+            if urlparse(self.path).path == "/__gate":
+                return self._handle_gate_post()
+            if self._blocked_by_gate():
+                return
+            if self._blocked_when_locked():
+                return
+            return self._route_post()
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except Exception as exc:  # noqa: BLE001
+            logs.log_error(f"POST {self.path}", exc)
+            try:
+                self._json({"error": "حصل خطأ في السيرفر", "detail": str(exc)[:300],
+                            "fix": "جرّب تاني، ولو اتكرر افتح سجل الأخطاء من الإعدادات"}, 500)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _route_post(self):
+        u = urlparse(self.path)
+        p = u.path
+        length = int(self.headers.get("Content-Length") or 0)
+        ctype = self.headers.get("Content-Type", "")
+
+        if p == "/api/upload":
+            m = re.search(r"boundary=(.+)", ctype)
+            if not m:
+                return self._json({"error": "no boundary"}, 400)
+            body = self.rfile.read(length)
+            fields, files = parse_multipart(body, m.group(1).strip().strip('"').encode())
+            pid = fields.get("project") or "uploads"
+            out_dir = PROJECTS / pid / "images"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            saved = []
+            for i, (name, data) in enumerate(files):
+                ext = Path(name).suffix.lower() or ".jpg"
+                dest = out_dir / f"{int(time.time())}_{i}{ext}"
+                dest.write_bytes(data)
+                saved.append(str(dest))
+            return self._json({"images": saved})
+
+        if p == "/api/assets/upload":
+            m = re.search(r"boundary=(.+)", ctype)
+            body = self.rfile.read(length)
+            fields, files = parse_multipart(body, m.group(1).strip().strip('"').encode())
+            kind = fields.get("kind", "photo")
+            dest_dir = ROOT / "assets" / ("photos" if kind == "photo" else "")
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            saved = []
+            for name, data in files:
+                ext = Path(name).suffix.lower() or ".png"
+                fname = "me" + ext if kind == "photo" else Path(name).name
+                (dest_dir / fname).write_bytes(data)
+                saved.append(str((dest_dir / fname).relative_to(ROOT)))
+            return self._json({"saved": saved})
+
+        body = self.rfile.read(length) if length else b"{}"
+        try:
+            payload = json.loads(body or b"{}")
+        except Exception:  # noqa: BLE001
+            return self._json({"error": "bad json"}, 400)
+
+        if p == "/api/project":
+            pid = payload.get("id") or new_project_id()
+            pd = PROJECTS / pid
+            (pd / "images").mkdir(parents=True, exist_ok=True)
+            spec = {"topic": payload.get("topic", ""), "title": payload.get("title", ""),
+                    "points": payload.get("points", []), "sources": payload.get("sources", []),
+                    "images": payload.get("images", [])}
+            (pd / "spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2), "utf-8")
+            (pd / "status.json").write_text(json.dumps(
+                {"stage": "queued", "percent": 2, "message": "في الطابور..."}, ensure_ascii=False), "utf-8")
+            store.set_review(pid, "بانتظار المراجعة")
+            t = threading.Thread(target=run_project, args=(pid, spec), daemon=True)
+            with LOCK:
+                JOBS[pid] = t
+            t.start()
+            return self._json({"id": pid})
+
+        if p == "/api/trends/produce":
+            region = payload.get("region", "مصر")
+            count = int(payload.get("count", 3))
+            picked = payload.get("items")
+            if not picked:
+                picked = trends.fetch_trends(region, count)
+            created = []
+            for tr in picked[:count]:
+                pid = new_project_id()
+                pd = PROJECTS / pid
+                (pd / "images").mkdir(parents=True, exist_ok=True)
+                title = tr.get("title", "").split(" - ")[0][:80]
+                spec = {"topic": title, "title": title,
+                        "points": [f"الخبر: {title}", f"المصدر: {tr.get('source', '')}".strip(),
+                                   "ليه الخبر ده مهم للمستخدم المصري؟"],
+                        "sources": [f"{tr.get('source', '')} {tr.get('published', '')}".strip(),
+                                    tr.get("link", "")],
+                        "images": []}
+                (pd / "spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2), "utf-8")
+                (pd / "status.json").write_text(json.dumps(
+                    {"stage": "queued", "percent": 2, "message": "في الطابور..."}, ensure_ascii=False), "utf-8")
+                store.set_review(pid, "بانتظار المراجعة")
+                t = threading.Thread(target=run_project, args=(pid, spec), daemon=True)
+                with LOCK:
+                    JOBS[pid] = t
+                t.start()
+                created.append({"id": pid, "title": title})
+            return self._json({"created": created})
+
+        if p == "/api/cards":
+            pid = payload.get("id")
+            res = regenerate_cards(pid)
+            if res.get("ok"):
+                store.notify(f"الكروت اتعملت من جديد: {pid}")
+            return self._json(res, 200 if res.get("ok") else 400)
+
+        if p == "/api/retry":
+            pid = payload.get("id")
+            step = payload.get("step", "prepare")
+            threading.Thread(target=retry_stage, args=(pid, step), daemon=True).start()
+            return self._json({"started": True, "step": step})
+
+        if p == "/api/settings":
+            cfg = cfgmod.load_config()
+            cfg.setdefault("ui", {})
+            for k, v in (payload or {}).items():
+                if k in cfg["ui"] and v:
+                    cfg["ui"][k] = v
+            cfgmod.save_config(cfg)
+            return self._json({"saved": True, "ui": cfg["ui"]})
+
+        if p == "/api/captions":
+            pid = payload.get("id")
+            pd = PROJECTS / pid
+            man_path = pd / "manifest.json"
+            if not man_path.exists():
+                return self._json({"error": "مفيش manifest للمشروع"}, 400)
+            man = json.loads(man_path.read_text("utf-8"))
+            for platform, fields in (payload.get("captions") or {}).items():
+                man.setdefault("captions", {}).setdefault(platform, {}).update(fields)
+            man_path.write_text(json.dumps(man, ensure_ascii=False, indent=2), "utf-8")
+            (pd / "captions.json").write_text(json.dumps(man["captions"], ensure_ascii=False, indent=2), "utf-8")
+            return self._json({"ok": True, "captions": man["captions"]})
+
+        if p == "/api/review":
+            pid = payload.get("id")
+            status = payload.get("status", "تمت الموافقة")
+            if status == "تمت الموافقة":
+                return self._json(review_mod.approve(PROJECTS, pid, payload.get("platforms")))
+            if status == "مرفوض":
+                return self._json(review_mod.reject(PROJECTS, pid))
+            res = store.set_review(pid, status)
+            store.notify(f"مراجعة: {pid} → {status}")
+            return self._json(res)
+
+        if p == "/api/archive/push":
+            return self._json(vault.push(PROJECTS, payload.get("id")))
+
+        if p == "/api/archive/pull":
+            return self._json(vault.pull(PROJECTS, payload.get("id"), bool(payload.get("force"))))
+
+        if p == "/api/review/approve":
+            return self._json(review_mod.approve(PROJECTS, payload.get("id"),
+                                                 payload.get("platforms")))
+
+        if p == "/api/review/reject":
+            return self._json(review_mod.reject(PROJECTS, payload.get("id")))
+
+        if p == "/api/review/draft":
+            return self._json(review_mod.queue_draft(payload.get("title", "بوست"),
+                                                     payload.get("text", ""),
+                                                     payload.get("channel", "page")))
+
+        if p == "/api/queue/publish":
+            return self._json(review_mod.publish_item(payload.get("id"), PROJECTS,
+                                                      cfgmod.load_config()))
+
+        if p == "/api/queue/remove":
+            return self._json({"removed": store.queue_remove(item_id=payload.get("id"))})
+
+        if p == "/api/publish":
+            pid = payload.get("id")
+            platforms = payload.get("platforms", [])
+            if store.review_of(pid)["status"] != "تمت الموافقة":
+                return self._json({"error": "الفيديو لسه ما اتراجعش — وافق عليه الأول من تبويب المراجعة"}, 403)
+            q = store.queue_entry(pid)
+            if q:
+                store.queue_set(q["id"], "بيتنشر")
+            threading.Thread(target=social.publish_video_everywhere,
+                             args=(PROJECTS / pid, platforms, cfgmod.load_config()), daemon=True).start()
+            return self._json({"started": True})
+
+        if p == "/api/groups":
+            return self._json(store.add_group(payload.get("name", ""), payload.get("url", ""),
+                                              payload.get("status", "جديد")))
+        if p == "/api/groups/update":
+            gid = payload.pop("id", None)
+            return self._json(store.update_group(gid, **payload) or {"error": "not found"})
+        if p == "/api/groups/delete":
+            return self._json({"deleted": store.delete_group(payload.get("id"))})
+        if p == "/api/groups/post":
+            cfg = cfgmod.load_config()
+            msg = (payload.get("message") or "").strip()
+            if not msg:
+                tr = payload.get("trend") or (trends.fetch_trends("مصر", 1) or [{}])[0]
+                msg = social.trend_post(tr, cfg)
+            if payload.get("prepare"):
+                return self._json({"message": msg, "prepared": True})
+            res = social.publish_to_groups(msg, payload.get("ids"), cfg)
+            return self._json({"message": msg, "results": res})
+        if p == "/api/page/post":
+            cfg = cfgmod.load_config()
+            mode = payload.get("mode", "trend")
+            if mode == "niche":
+                msg = payload.get("message") or social.niche_post(cfg)
+            else:
+                tr = payload.get("trend") or (trends.fetch_trends("مصر", 1) or [{}])[0]
+                msg = payload.get("message") or social.trend_post(tr, cfg)
+            if payload.get("prepare"):
+                return self._json({"message": msg, "prepared": True})
+            return self._json({"message": msg, **social.publish_to_page(msg, cfg, mode)})
+
+        if p == "/api/schedule":
+            return self._json(scheduler.add(payload["id"], payload.get("platforms", []), payload["when"]))
+
+        if p == "/api/publish/all":
+            cfg = cfgmod.load_config()
+            started, skipped = [], []
+            for d in sorted(PROJECTS.iterdir(), reverse=True):
+                if not d.is_dir() or d.name.startswith("_") or not (d / "manifest.json").exists():
+                    continue
+                if store.review_of(d.name).get("status") != "تمت الموافقة":
+                    continue
+                prev = {}
+                f = d / "publish_result.json"
+                if f.exists():
+                    try:
+                        prev = json.loads(f.read_text("utf-8"))
+                    except Exception:  # noqa: BLE001
+                        prev = {}
+                if any(v.get("ok") for v in prev.values()):
+                    skipped.append(d.name)
+                    continue
+                threading.Thread(target=social.publish_video_everywhere,
+                                 args=(d, ["youtube", "facebook", "tiktok"], cfg), daemon=True).start()
+                started.append(d.name)
+            store.notify(f"نشر على كل المنصات: بدأ {len(started)} فيديو")
+            return self._json({"started": started, "skipped": skipped,
+                               "message": ("مفيش فيديوهات موافق عليها" if not started else
+                                           f"بدأ النشر لـ {len(started)} فيديو")})
+
+        if p == "/api/schedule/tomorrow":
+            platforms = payload.get("platforms") or ["youtube", "facebook", "tiktok"]
+            times = payload.get("times") or ["12:00", "16:00", "20:00"]
+            tomorrow = date.today() + timedelta(days=1)
+            created, used = [], 0
+            for d in sorted(PROJECTS.iterdir()):
+                if not d.is_dir() or d.name.startswith("_") or not (d / "manifest.json").exists():
+                    continue
+                if store.review_of(d.name).get("status") != "تمت الموافقة":
+                    continue
+                prev = {}
+                f = d / "publish_result.json"
+                if f.exists():
+                    try:
+                        prev = json.loads(f.read_text("utf-8"))
+                    except Exception:  # noqa: BLE001
+                        prev = {}
+                if any(v.get("ok") for v in prev.values()):
+                    continue
+                hh, mm = times[used % len(times)].split(":")
+                when = f"{tomorrow.isoformat()}T{hh}:{mm}:00"
+                it = scheduler.add(d.name, platforms, when)
+                created.append({"id": it["id"], "project": d.name, "when": when})
+                used += 1
+            store.notify(f"جدول بكرة: {len(created)} فيديو")
+            return self._json({"created": created, "date": tomorrow.isoformat(),
+                               "message": (f"اتجدول {len(created)} فيديو لبكرة" if created
+                                           else "مفيش فيديوهات موافق عليها عشان تتجدول")})
+
+        if p == "/api/captions/only":
+            cfg = cfgmod.load_config()
+            topic = (payload.get("topic") or "").strip()
+            tr = None
+            if not topic:
+                tr = (trends.fetch_trends(payload.get("region", "مصر"), 1) or [{}])[0]
+                topic = (tr.get("title") or "").split(" - ")[0][:80]
+            if not topic:
+                return self._json({"error": "اكتب الموضوع الأول"}, 400)
+            spec = {"topic": topic, "title": payload.get("title") or topic,
+                    "points": payload.get("points") or [f"الخبر: {topic}",
+                                                        "ليه الخبر ده مهم للمستخدم المصري؟"],
+                    "sources": [x for x in [tr.get("link", "") if tr else ""] if x]}
+            scr = script_mod.build(spec, cfg)
+            caps = captions_mod.build(scr, cfg)
+            pid = "cap-" + new_project_id()
+            pd = PROJECTS / pid
+            pd.mkdir(parents=True, exist_ok=True)
+            man = {"title": scr["title"], "captions": caps, "captions_only": True,
+                   "long": None, "short": None, "cards": None,
+                   "created": time.strftime("%Y-%m-%d %H:%M")}
+            (pd / "manifest.json").write_text(json.dumps(man, ensure_ascii=False, indent=2), "utf-8")
+            (pd / "status.json").write_text(json.dumps(
+                {"stage": "captions_only", "percent": 100, "message": "كابشن جاهز"},
+                ensure_ascii=False), "utf-8")
+            store.set_review(pid, "كابشن جاهز")
+            store.notify(f"كابشن جاهز: {scr['title']}")
+            return self._json({"id": pid, "title": scr["title"], "captions": caps})
+
+        if p == "/api/playprobe":
+            if payload:
+                PLAYPROBE.clear()
+                PLAYPROBE.update(payload)
+                return self._json({"saved": True})
+            return self._json(PLAYPROBE)
+
+        if p == "/api/unlock":
+            cfg = cfgmod.load_config()
+            sec = cfg.get("security", {})
+            if not sec.get("pin_hash"):
+                return self._json({"ok": True})
+            if not secure.verify_pin(str(payload.get("pin", "")), sec["pin_hash"]):
+                logs.log_error("unlock", None, "محاولة PIN غلط")
+                return self._json({"error": "الرقم غلط", "locked": True}, 403)
+            tok = secure.new_session()
+            return self._json({"ok": True}, 200, {"Set-Cookie": f"tt_sess={tok}; Path=/; HttpOnly; "
+                                                                  f"SameSite=Lax; Max-Age={secure.SESSION_TTL}"})
+        if p == "/api/lock/set":
+            pin = str(payload.get("pin", "")).strip()
+            if len(pin) < 4:
+                return self._json({"error": "الرقم لازم ٤ أرقام على الأقل"}, 400)
+            cfg = cfgmod.load_config()
+            cfg.setdefault("security", {})
+            cfg["security"]["pin_hash"] = secure.hash_pin(pin)
+            cfg["security"]["pin_enabled"] = True
+            cfgmod.save_config(cfg)
+            tok = secure.new_session()
+            return self._json({"ok": True}, 200, {"Set-Cookie": f"tt_sess={tok}; Path=/; HttpOnly; "
+                                                                  f"SameSite=Lax; Max-Age={secure.SESSION_TTL}"})
+        if p == "/api/lock/remove":
+            cfg = cfgmod.load_config()
+            sec = cfg.setdefault("security", {})
+            if sec.get("pin_hash") and not secure.verify_pin(str(payload.get("pin", "")), sec["pin_hash"]):
+                return self._json({"error": "الرقم غلط"}, 403)
+            sec["pin_hash"] = ""
+            sec["pin_enabled"] = False
+            cfgmod.save_config(cfg)
+            return self._json({"ok": True})
+        if p == "/api/lock/now":
+            secure.drop_session(self._session_token())
+            return self._json({"ok": True, "locked": True}, 200,
+                              {"Set-Cookie": "tt_sess=; Path=/; Max-Age=0"})
+        if p == "/api/backup/now":
+            path = backups.make(PROJECTS, cfgmod.load_config())
+            store.notify(f"نسخة احتياطية: {path.name}")
+            return self._json({"ok": True, "file": path.name, "kb": round(path.stat().st_size / 1024, 1)})
+        if p == "/api/reset":
+            scope = payload.get("scope", "all")
+            data = store.load()
+            n_log, n_notes = len(data["log"]), len(data["notes"])
+            data["log"] = []
+            data["notes"] = []
+            if scope == "all":
+                data["review"] = {}
+            store.save(data)
+            moved = []
+            if scope == "all":
+                trash = PROJECTS / "_trash"
+                for d in list(PROJECTS.iterdir()):
+                    if d.is_dir() and not d.name.startswith("_"):
+                        trash.mkdir(exist_ok=True)
+                        try:
+                            d.rename(trash / d.name)
+                            moved.append(d.name)
+                        except Exception:  # noqa: BLE001
+                            pass
+                (PROJECTS / "schedule.json").write_text("[]", "utf-8")
+            return self._json({"scope": scope, "log": n_log, "notes": n_notes, "projects": moved})
+
+        if p == "/api/cleanup":
+            trash = PROJECTS / "_trash"
+            moved = []
+            for d in list(PROJECTS.iterdir()):
+                if d.is_dir() and not d.name.startswith("_") and \
+                        store.review_of(d.name).get("status") == "مرفوض":
+                    trash.mkdir(exist_ok=True)
+                    try:
+                        d.rename(trash / d.name)
+                        moved.append(d.name)
+                    except Exception:  # noqa: BLE001
+                        pass
+            if moved:
+                data = store.load()
+                for m in moved:
+                    data["review"].pop(m, None)
+                store.save(data)
+            store.notify(f"اتشال {len(moved)} مشروع مرفوض")
+            return self._json({"moved": moved, "count": len(moved)})
+
+        if p == "/api/config":
+            cfg = cfgmod.load_config()
+            payload = payload or {}
+            # الواجهة بتبعت {"youtube": {...}, "tiktok": {...}} — نحولها لشكل publish
+            for platform in ("youtube", "tiktok", "facebook"):
+                if isinstance(payload.get(platform), dict):
+                    payload.setdefault("publish", {}).setdefault(platform, {}).update(payload[platform])
+            for section, keys in payload.items():
+                if section in cfg and isinstance(keys, dict):
+                    for k, v in keys.items():
+                        if k in cfg[section] and v:
+                            cfg[section][k] = v
+            cfgmod.save_config(cfg)
+            return self._json({"saved": True})
+
+        if p == "/api/notes/read":
+            store.mark_notes_read()
+            return self._json({"ok": True})
+
+        self.send_error(404)
+
+    def do_DELETE(self):
+        u = urlparse(self.path)
+        if u.path.startswith("/api/schedule/"):
+            scheduler.remove(u.path.rsplit("/", 1)[-1])
+            return self._json({"deleted": True})
+        self.send_error(404)
+
+
+def lan_urls(port: int) -> list[str]:
+    """عناوين السيرفر على الشبكة المحلية — بتظهر على الشاشة عشان تتكتب في تطبيق الأندرويد."""
+    import socket
+    ips = set()
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ips.add(s.getsockname()[0])
+        s.close()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ips.add(info[4][0])
+    except Exception:  # noqa: BLE001
+        pass
+    return [f"http://{ip}:{port}" for ip in sorted(ips)
+            if not ip.startswith("127.") and not ip.startswith("169.254.")]
+
+
+def main():
+    port = int(os.environ.get("PORT", "8756"))
+    scheduler.start_worker(cfgmod.load_config, PROJECTS)
+    backups.start_worker(PROJECTS, cfgmod.load_config)
+    srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    print(f"تكنو تك ستوديو شغال على http://0.0.0.0:{port}")
+    for u in lan_urls(port):
+        print(f"  • على الموبايل (نفس الواي فاي) اكتب في تطبيق الأندرويد: {u}")
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
