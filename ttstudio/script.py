@@ -132,8 +132,26 @@ def _template(payload: dict) -> dict:
     }
 
 
+class NeedsAgent(RuntimeError):
+    """وضع «انستنكت»: التطبيق مش بيكلم أي موديل — الطلب بيستنى الأجنت يكتب."""
+
+
+class LLMFailed(RuntimeError):
+    """وضع Gemini فشل. ممنوع الرجوع للقالب بصمت."""
+
+
+def mode(cfg: dict) -> str:
+    """مين بيكتب السكربت: gemini (التطبيق) أو instinct (الأجنت)."""
+    m = (cfg.get("llm") or {}).get("mode") or "gemini"
+    return m if m in ("gemini", "instinct") else "gemini"
+
+
 def build(payload: dict, cfg: dict) -> dict:
-    data = _llm(payload, cfg) or _template(payload)
+    if mode(cfg) == "instinct":
+        raise NeedsAgent(payload.get("topic", ""))
+    data = _llm(payload, cfg)
+    if not data:
+        raise LLMFailed("Gemini ماردش — مفيش سكربت، ومش هنستخدم قالب بدلًا منه")
     data.setdefault("sources", payload.get("sources", []))
     data.setdefault("hashtags", ["#تكنو_تك", "#تقنية"])
     data.setdefault("short_scenes", list(range(min(3, len(data.get("scenes", []))))))

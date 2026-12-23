@@ -453,6 +453,17 @@
     </div>
   </div>
   <div class="card">
+    <h2>مين يكتب السكربت؟</h2>
+    <div class="hint">Gemini: التطبيق بيكتب لوحده. انستنكت: التطبيق مابيكلمش أي موديل — المشروع يستنى انستنكت يكتب السكربت.</div>
+    <div class="seg" id="writermode">
+      <button data-writer="gemini">Gemini</button>
+      <button data-writer="instinct">انستنكت</button>
+    </div>
+    <div class="hint" id="writerhint" style="margin-top:8px"></div>
+    <div class="msg" id="writermsg"></div>
+  </div>
+
+  <div class="card">
     <h2>تصفير</h2>
     <div class="hint">بيصفّر أرقام التطوير عشان الأرقام تبدأ من الصفر مع أول استخدام حقيقي.</div>
     <div class="row"><button class="red" id="resetall">تصفير السجل والعدادات</button></div>
@@ -1032,7 +1043,7 @@ async function loadRecentReviews(){
   box.innerHTML = '';
   items.forEach(it => {
     const row = el(`<div class="trend">
-      <div style="flex:1"><b>${it.title || it.id}</b><span>${it.long ? 'لونج ' + it.long + 'ث' : 'كابشن بس'}${it.short ? ' • شورت ' + it.short + 'ث' : ''} • ${it.review || ''}</span></div>
+      <div style="flex:1"><b>${it.title || it.id}</b><span>${it.stage === 'waiting_agent' ? '<b style="color:#f0b429">مستني انستنكت</b> • ' : ''}${it.long ? 'لونج ' + it.long + 'ث' : 'كابشن بس'}${it.short ? ' • شورت ' + it.short + 'ث' : ''} • ${it.review || ''}</span></div>
       <button class="ghost small" data-review="${it.id}">مراجعة</button></div>`);
     box.appendChild(row);
   });
@@ -1519,7 +1530,28 @@ function finishOnboard(){
 }
 
 /* ---------------- إعدادات الحسابات ---------------- */
-$('#opensettings').onclick = () => $('#settings').classList.remove('hidden');
+$('#opensettings').onclick = () => { $('#settings').classList.remove('hidden'); loadWriterMode(); };
+
+async function loadWriterMode(){
+  const hint = $('#writerhint');
+  try{
+    const w = await api('/api/writer');
+    document.querySelectorAll('[data-writer]').forEach(b => b.classList.toggle('on', b.dataset.writer === w.mode));
+    if(hint) hint.textContent = w.mode === 'instinct'
+      ? 'دلوقتي: انستنكت. التطبيق مش بيكلم أي موديل — أي مشروع جديد هيقف «مستني انستنكت».'
+      : (w.gemini_ready ? 'دلوقتي: Gemini (' + (w.model || '') + ') — التطبيق بيكتب لوحده.'
+                        : 'دلوقتي: Gemini بس مفيش مفتاح محفوظ — السكربت هيفشل لحد ما المفتاح يتظبط.');
+  }catch(e){ if(hint) hint.textContent = e.message; }
+}
+
+document.querySelectorAll('[data-writer]').forEach(b => b.onclick = async () => {
+  const msg = $('#writermsg');
+  try{
+    await post('/api/writer', {mode: b.dataset.writer});
+    if(msg) msg.textContent = 'اتحفظ ✓';
+    await loadWriterMode(); loadState();
+  }catch(e){ if(msg) msg.textContent = e.message; }
+});
 $('#closesettings').onclick = () => $('#settings').classList.add('hidden');
 $('#savecfg').onclick = () => busy($('#savecfg'), async () => {
   await post('/api/config', {

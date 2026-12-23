@@ -25,6 +25,7 @@ from ttstudio import config as cfgmod
 from ttstudio import dash, gate
 from ttstudio import pipeline, publish, review as review_mod, scheduler, social, store, trends, vault
 from ttstudio import script as script_mod
+from ttstudio import agentqueue
 
 ROOT = Path(__file__).resolve().parent
 UI = ROOT / "ui"
@@ -43,10 +44,34 @@ def new_project_id() -> str:
     return time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
 
 
+def queue_agent_request(pid: str, spec: dict, cfg: dict) -> dict:
+    """وضع «انستنكت»: مفيش أي نداء للموديل — الطلب بيتسجل والواجهة تقول مستني انستنكت."""
+    pd = PROJECTS / pid
+    pd.mkdir(parents=True, exist_ok=True)
+    (pd / "spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2), "utf-8")
+    cards = []
+    cdir = pd / "cards"
+    if cdir.is_dir():
+        cards = sorted(f"/files/{pid}/cards/{f.name}" for f in cdir.iterdir())
+    req = agentqueue.add(pid, spec, platform=spec.get("platform", "all"),
+                         fmt=spec.get("format", "long+short"), cards=cards,
+                         angle=spec.get("angle", ""))
+    (pd / "status.json").write_text(json.dumps(
+        {"stage": "waiting_agent", "percent": 5, "message": "مستني انستنكت يكتب السكربت",
+         "request": req["id"]}, ensure_ascii=False), "utf-8")
+    store.set_review(pid, "مستني انستنكت")
+    store.notify(f"طلب سكربت مستني انستنكت: {spec.get('title') or spec.get('topic')}", "info")
+    return req
+
+
 def run_project(pid: str, spec: dict) -> None:
     pd = PROJECTS / pid
     try:
-        pipeline.prepare(pd, spec, cfgmod.load_config())
+        cfg = cfgmod.load_config()
+        if script_mod.mode(cfg) == "instinct":
+            queue_agent_request(pid, spec, cfg)
+            return
+        pipeline.prepare(pd, spec, cfg)
         pipeline.render_all(pd, cfgmod.load_config())
         try:
             if vault.enabled():
@@ -55,6 +80,12 @@ def run_project(pid: str, spec: dict) -> None:
             logs.log_error("archive push بعد الرندر", exc, note=pid)
         store.set_review(pid, "بانتظار المراجعة")
         store.notify(f"فيديو جاهز للمراجعة: {spec.get('title') or spec.get('topic')}")
+    except script_mod.LLMFailed as exc:
+        (pd / "status.json").write_text(json.dumps(
+            {"stage": "llm_failed", "percent": 0, "message": "Gemini ماردش — مفيش سكربت",
+             "error": str(exc)}, ensure_ascii=False), "utf-8")
+        store.set_review(pid, "فشل السكربت")
+        store.notify("السكربت فشل (Gemini ماردش) — مفيش قالب بديل", "error")
     except Exception:  # noqa: BLE001
         err = traceback.format_exc()[-1500:]
         (pd / "status.json").write_text(json.dumps(
@@ -360,6 +391,16 @@ class Handler(BaseHTTPRequestHandler):
                 "stats": store.stats_today(PROJECTS),
                 "notes": store.notes(8),
             })
+        if p == "/api/writer":
+            cfg = cfgmod.load_config()
+            return self._json({"mode": script_mod.mode(cfg),
+                               "gemini_ready": bool((cfg.get("llm") or {}).get("api_key")),
+                               "model": (cfg.get("llm") or {}).get("model", "")})
+        if p == "/api/agent/requests":
+            cfg = cfgmod.load_config()
+            return self._json({"mode": script_mod.mode(cfg),
+                               "count": len(agentqueue.pending()),
+                               "requests": agentqueue.pending()})
         if p == "/api/trends":
             qs = parse_qs(u.query)
             region = (qs.get("region") or ["all"])[0]
@@ -797,6 +838,63 @@ class Handler(BaseHTTPRequestHandler):
                                "message": (f"اتجدول {len(created)} فيديو لبكرة" if created
                                            else "مفيش فيديوهات موافق عليها عشان تتجدول")})
 
+        if p == "/api/writer":
+            mode = str(payload.get("mode") or "").strip()
+            if mode not in ("gemini", "instinct"):
+                return self._json({"error": "الوضع لازم يكون gemini أو instinct"}, 400)
+            cfg = cfgmod.load_config()
+            cfg.setdefault("llm", {})["mode"] = mode
+            cfgmod.save_config(cfg)
+            store.notify("وضع كتابة السكربت: " + ("انستنكت" if mode == "instinct" else "Gemini"))
+            return self._json({"ok": True, "mode": mode})
+
+        if p == "/api/agent/script":
+            req_id = str(payload.get("id") or "").strip()
+            req = agentqueue.get(req_id)
+            if not req:
+                return self._json({"error": "مفيش طلب بالرقم ده", "id": req_id}, 404)
+            if req["status"] != "pending":
+                return self._json({"error": "الطلب ده اتجاوب قبل كده", "id": req_id}, 409)
+            pid = req["project"]
+            pd = PROJECTS / pid
+            if not pd.is_dir():
+                return self._json({"error": "المشروع مش موجود", "project": pid}, 404)
+            cfg = cfgmod.load_config()
+            scr = payload.get("script") or {}
+            title = (payload.get("title") or scr.get("title") or req.get("title") or req["topic"]).strip()
+            scr["title"] = title
+            scr.setdefault("topic", req.get("topic", ""))
+            scr.setdefault("sources", req.get("sources", []))
+            scr.setdefault("hashtags", ["#تكنو_تك", "#تقنية"])
+            scr.setdefault("scenes", [])
+            if not scr["scenes"]:
+                return self._json({"error": "السكربت لازم يكون فيه مشاهد (scenes)"}, 400)
+            scr.setdefault("short_scenes", list(range(min(3, len(scr["scenes"])))))
+            scr.setdefault("cta", "لو الفيديو فادك، اشترك في قناة تكنو تك وفعّل الجرس.")
+            caps = payload.get("captions") or captions_mod.build(scr, cfg)
+            if payload.get("description"):
+                caps.setdefault("youtube", {})["description"] = payload["description"]
+            (pd / "script.json").write_text(json.dumps(scr, ensure_ascii=False, indent=2), "utf-8")
+            (pd / "captions.json").write_text(json.dumps(caps, ensure_ascii=False, indent=2), "utf-8")
+            man_p = pd / "manifest.json"
+            man = {}
+            if man_p.exists():
+                try:
+                    man = json.loads(man_p.read_text("utf-8"))
+                except Exception:  # noqa: BLE001
+                    man = {}
+            man.update({"title": title, "captions": caps, "script": scr,
+                        "written_by": "instinct"})
+            man_p.write_text(json.dumps(man, ensure_ascii=False, indent=2), "utf-8")
+            (pd / "status.json").write_text(json.dumps(
+                {"stage": "script_ready", "percent": 20, "message": "السكربت جاهز — كمّل الإنتاج"},
+                ensure_ascii=False), "utf-8")
+            store.set_review(pid, "بانتظار المراجعة")
+            agentqueue.complete(req_id, {"title": title, "by": "instinct"})
+            store.notify(f"انستنكت كتب السكربت: {title}")
+            return self._json({"ok": True, "id": req_id, "project": pid, "title": title,
+                               "next": "شغّل الإنتاج من التطبيق (صوت + كروت + رندر)"})
+
         if p == "/api/captions/only":
             cfg = cfgmod.load_config()
             topic = (payload.get("topic") or "").strip()
@@ -810,7 +908,16 @@ class Handler(BaseHTTPRequestHandler):
                     "points": payload.get("points") or [f"الخبر: {topic}",
                                                         "ليه الخبر ده مهم للمستخدم المصري؟"],
                     "sources": [x for x in [tr.get("link", "") if tr else ""] if x]}
-            scr = script_mod.build(spec, cfg)
+            if script_mod.mode(cfg) == "instinct":
+                pid = "cap-" + new_project_id()
+                req = queue_agent_request(pid, spec, cfg)
+                return self._json({"id": pid, "pending_agent": True, "request": req,
+                                   "message": "مستني انستنكت يكتب السكربت"}, 202)
+            try:
+                scr = script_mod.build(spec, cfg)
+            except script_mod.LLMFailed as exc:
+                return self._json({"error": "Gemini ماردش — مفيش سكربت، ومفيش قالب بديل",
+                                   "detail": str(exc)}, 502)
             caps = captions_mod.build(scr, cfg)
             pid = "cap-" + new_project_id()
             pd = PROJECTS / pid

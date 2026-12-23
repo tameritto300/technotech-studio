@@ -76,18 +76,18 @@ class GeminiPathTest(unittest.TestCase):
             out = script._llm({"topic": "x"}, cfg_with("https://generativelanguage.googleapis.com/v1beta"))
         self.assertEqual(out["hook"], "هوك")
 
-    def test_error_falls_back_to_template(self):
+    def test_error_raises_instead_of_silent_template(self):
         with mock.patch.object(script.requests, "post", return_value=FakeResp({}, status=429)):
-            out = script.build({"topic": "أسعار الموبايلات", "points": ["نقطة أولى"]},
-                               cfg_with("https://generativelanguage.googleapis.com/v1beta"))
-        self.assertEqual(out["topic"], "أسعار الموبايلات")
-        self.assertTrue(out["scenes"])  # القالب اشتغل
+            with self.assertRaises(script.LLMFailed):
+                script.build({"topic": "أسعار الموبايلات", "points": ["نقطة أولى"]},
+                             cfg_with("https://generativelanguage.googleapis.com/v1beta"))
 
-    def test_no_key_means_template(self):
+    def test_no_key_raises_and_never_calls_out(self):
         cfg = {"llm": {"enabled": False, "base_url": "https://generativelanguage.googleapis.com/v1beta",
                        "model": "gemini-3.5-flash-lite", "api_key": ""}}
         with mock.patch.object(script.requests, "post") as post:
-            script.build({"topic": "موضوع", "points": ["نقطة"]}, cfg)
+            with self.assertRaises(script.LLMFailed):
+                script.build({"topic": "موضوع", "points": ["نقطة"]}, cfg)
         post.assert_not_called()
 
 
@@ -126,14 +126,13 @@ class GeminiRetryTest(unittest.TestCase):
         self.assertEqual(out["title"], "عنوان")
         self.assertIn("gemini-flash-latest", post.call_args[0][0])
 
-    def test_all_models_busy_falls_back_to_template(self):
+    def test_all_models_busy_raises_not_template(self):
         busy = FakeResp({}, status=503)
         with mock.patch.object(script.requests, "post", return_value=busy), \
                 mock.patch.object(script.time, "sleep"):
-            out = script.build({"topic": "موضوع", "points": ["نقطة"]},
-                               cfg_with("https://generativelanguage.googleapis.com/v1beta"))
-        self.assertEqual(out["topic"], "موضوع")
-        self.assertTrue(out["scenes"])
+            with self.assertRaises(script.LLMFailed):
+                script.build({"topic": "موضوع", "points": ["نقطة"]},
+                             cfg_with("https://generativelanguage.googleapis.com/v1beta"))
 
     def test_auth_error_is_not_retried(self):
         bad = FakeResp({}, status=403)
