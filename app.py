@@ -5,6 +5,8 @@
 from __future__ import annotations
 
 import json
+
+import requests
 import mimetypes
 import os
 import re
@@ -351,6 +353,40 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET()
 
     # ------------------------------------------------------------ GET
+    def _youtube_callback(self, qs: dict) -> None:
+        """يرجّع كود جوجل بـ refresh token ويحفظه في الإعدادات."""
+        import urllib.parse as _up
+        code = (qs.get("code") or [""])[0]
+        err = (qs.get("error") or [""])[0]
+        cfg = cfgmod.load_config()
+        yt = cfg.setdefault("publish", {}).setdefault("youtube", {})
+        if err or not code:
+            body = f"<h3>الربط ماتمش: {err or 'مفيش كود'}</h3>".encode()
+            self.send_response(400)
+        else:
+            host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or ""
+            redirect = f"https://{host}/oauth/youtube/callback"
+            data = {"code": code, "client_id": yt.get("client_id", ""),
+                    "client_secret": yt.get("client_secret", ""),
+                    "redirect_uri": redirect, "grant_type": "authorization_code"}
+            try:
+                r = requests.post("https://oauth2.googleapis.com/token", data=data, timeout=30)
+                j = r.json()
+            except Exception as exc:  # noqa: BLE001
+                j = {"error": str(exc)}
+            if j.get("refresh_token"):
+                yt["refresh_token"] = j["refresh_token"]
+                cfgmod.save_config(cfg)
+                body = "<h3>تم ربط يوتيوب ✓</h3><p>ارجع للتطبيق.</p>".encode()
+                self.send_response(200)
+            else:
+                body = f"<h3>جوجل مردّش refresh token</h3><pre>{json.dumps(j, ensure_ascii=False)[:400]}</pre>".encode()
+                self.send_response(400)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         try:
             if self._blocked_by_gate():
@@ -395,6 +431,14 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/connect/check":
             cfg = cfgmod.load_config()
             return self._json(connect_mod.check_all(cfg))
+        if p == "/oauth/youtube/callback":
+            return self._youtube_callback(parse_qs(u.query))
+        if p == "/api/youtube/token":
+            cfg = cfgmod.load_config()
+            yt = (cfg.get("publish") or {}).get("youtube") or {}
+            return self._json({"has_refresh_token": bool(yt.get("refresh_token")),
+                               "refresh_token": yt.get("refresh_token", ""),
+                               "client_id": yt.get("client_id", "")})
         if p == "/api/writer":
             cfg = cfgmod.load_config()
             return self._json({"mode": script_mod.mode(cfg),
