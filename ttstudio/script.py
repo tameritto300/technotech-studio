@@ -3,8 +3,12 @@ from __future__ import annotations
 
 import json
 import re
+import time
 
 import requests
+
+GEMINI_FALLBACK_MODELS = ("gemini-flash-latest", "gemini-3.5-flash")
+GEMINI_RETRY_CODES = (429, 500, 502, 503, 504)
 
 SYSTEM_PROMPT = """انت كاتب سكربتات عربي مصري لقناة «تكنو تك» التقنية.
 اكتب سكربت فيديو يوتيوب طويل (3–4 دقايق) + نسخة شورت (40 ثانية) عن الموضوع المطلوب.
@@ -39,7 +43,7 @@ def _parse_json(txt: str) -> dict:
 
 
 def _llm_gemini(payload: dict, llm: dict) -> dict:
-    """نداء Gemini الأصلي (generateContent) برد JSON."""
+    """نداء Gemini الأصلي (generateContent) برد JSON، مع إعادة محاولة وبدائل للموديل."""
     base = (llm.get("base_url") or "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
     if base.endswith("/openai"):
         base = base[: -len("/openai")]
@@ -52,6 +56,25 @@ def _llm_gemini(payload: dict, llm: dict) -> dict:
                       "parts": [{"text": json.dumps(payload, ensure_ascii=False)}]}],
         "generationConfig": {"temperature": 0.7, "responseMimeType": "application/json"},
     }
+    models = [model] + [m for m in GEMINI_FALLBACK_MODELS if m != model]
+    last: Exception | None = None
+    for name in models:
+        for attempt in (0, 1):
+            try:
+                return _gemini_once(base, name, llm, body)
+            except requests.HTTPError as exc:
+                code = getattr(getattr(exc, "response", None), "status_code", 0)
+                last = exc
+                if code in GEMINI_RETRY_CODES:
+                    if attempt == 0:
+                        time.sleep(1.5)
+                        continue
+                    break          # الموديل ده مشغول — جرّب اللي بعده
+                raise
+    raise last if last else RuntimeError("Gemini: مفيش موديل رد")
+
+
+def _gemini_once(base: str, model: str, llm: dict, body: dict) -> dict:
     r = requests.post(f"{base}/models/{model}:generateContent",
                       headers={"x-goog-api-key": llm["api_key"]}, json=body, timeout=120)
     r.raise_for_status()

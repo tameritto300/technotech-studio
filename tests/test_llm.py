@@ -19,10 +19,21 @@ class FakeResp:
 
     def raise_for_status(self):
         if self.status_code >= 400:
-            raise RuntimeError(f"HTTP {self.status_code}")
+            raise script.requests.HTTPError(f"HTTP {self.status_code}", response=self)
 
     def json(self):
         return self._payload
+
+
+def setUpModule():
+    """من غير نوم حقيقي في الاختبارات."""
+    global _sleep
+    _sleep = mock.patch.object(script.time, "sleep", lambda *_: None)
+    _sleep.start()
+
+
+def tearDownModule():
+    _sleep.stop()
 
 
 def cfg_with(base_url, model="gemini-3.5-flash-lite", key="test-key"):
@@ -92,3 +103,41 @@ class OpenAIPathTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GeminiRetryTest(unittest.TestCase):
+    """503 من موديل مشغول لازم يتعامل معاه بدل ما الفيديو يرجع للقالب."""
+
+    def test_retry_then_success_same_model(self):
+        good = FakeResp({"candidates": [{"content": {"parts": [{"text": json.dumps(SCRIPT, ensure_ascii=False)}]}}]})
+        busy = FakeResp({}, status=503)
+        with mock.patch.object(script.requests, "post", side_effect=[busy, good]) as post, \
+                mock.patch.object(script.time, "sleep"):
+            out = script._llm({"topic": "x"}, cfg_with("https://generativelanguage.googleapis.com/v1beta"))
+        self.assertEqual(out["title"], "عنوان")
+        self.assertEqual(post.call_count, 2)
+
+    def test_falls_forward_to_next_model_when_model_stays_busy(self):
+        good = FakeResp({"candidates": [{"content": {"parts": [{"text": json.dumps(SCRIPT, ensure_ascii=False)}]}}]})
+        busy = FakeResp({}, status=503)
+        with mock.patch.object(script.requests, "post", side_effect=[busy, busy, good]) as post, \
+                mock.patch.object(script.time, "sleep"):
+            out = script._llm({"topic": "x"}, cfg_with("https://generativelanguage.googleapis.com/v1beta"))
+        self.assertEqual(out["title"], "عنوان")
+        self.assertIn("gemini-flash-latest", post.call_args[0][0])
+
+    def test_all_models_busy_falls_back_to_template(self):
+        busy = FakeResp({}, status=503)
+        with mock.patch.object(script.requests, "post", return_value=busy), \
+                mock.patch.object(script.time, "sleep"):
+            out = script.build({"topic": "موضوع", "points": ["نقطة"]},
+                               cfg_with("https://generativelanguage.googleapis.com/v1beta"))
+        self.assertEqual(out["topic"], "موضوع")
+        self.assertTrue(out["scenes"])
+
+    def test_auth_error_is_not_retried(self):
+        bad = FakeResp({}, status=403)
+        with mock.patch.object(script.requests, "post", return_value=bad) as post:
+            out = script._llm({"topic": "x"}, cfg_with("https://generativelanguage.googleapis.com/v1beta"))
+        self.assertIsNone(out)
+        self.assertEqual(post.call_count, 1)
