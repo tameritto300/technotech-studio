@@ -259,7 +259,8 @@ def pull(projects: Path, pid: str, force: bool = False) -> dict:
         return {"ok": False, "restored": 0, "missing": [],
                 "error": "المشروع ده مش موجود في الأرشيف"}
     pd.mkdir(parents=True, exist_ok=True)
-    keys += sorted(k for k in remote if k.startswith(f"{pid}/cards/"))
+    # نزّل كل حاجة تحت المشروع في الأرشيف (مش قائمة ثابتة) عشان الاسترجاع ما ينقصش ملف
+    keys += sorted(k for k in remote if k.startswith(f"{pid}/"))
     got, missing = [], []
     for key in dict.fromkeys(keys):
         if key not in remote:
