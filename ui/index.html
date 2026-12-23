@@ -21,6 +21,26 @@
 .rvrule{display:flex;flex-direction:column;gap:2px;background:#161b22;border:1px solid #2a2f3a;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px}
 .rvrule b{color:#ffb86b}
 .rvrule span{color:#c9d1d9;line-height:1.7}
+.rvplayer{position:relative;background:#000;border-radius:14px;overflow:hidden;margin-top:10px}
+.rvplayer video{width:100%;max-height:62vh;display:block;background:#000}
+.rvplay{position:absolute;inset:auto 0 0 0;margin:auto;top:50%;transform:translateY(-50%);width:fit-content;
+  background:#22c55e;color:#04110a;border:0;border-radius:999px;padding:14px 22px;font:inherit;font-weight:700;font-size:16px}
+.rvload{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);
+  color:#fff;font-size:14px;display:none}
+.rvload.on{display:flex}
+.cardblock{margin-top:14px;border:1px solid #2a2f3a;border-radius:14px;padding:12px;background:#11151c}
+.rvhead2{font-weight:700;margin-bottom:6px}
+.rvphoto{width:100%;border-radius:12px;margin:8px 0;display:block}
+.rvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;margin-top:8px}
+.rvgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:2px solid transparent}
+.rvgrid img.on{border-color:#22c55e}
+.rvcapopen{background:#1b2230;border:1px dashed #3a4353;border-radius:12px;padding:14px;margin:8px 0;
+  text-align:center;color:#9fb3c8;font-size:15px}
+.rvcapmodal{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.75);display:flex;align-items:flex-end}
+.rvcapmodal .box{background:#0d1117;width:100%;max-height:88vh;border-radius:18px 18px 0 0;padding:14px;
+  display:flex;flex-direction:column;gap:10px}
+.rvcapmodal pre{white-space:pre-wrap;word-break:break-word;overflow:auto;flex:1;font-family:inherit;
+  font-size:15px;line-height:1.9;margin:0;background:#11161f;border-radius:12px;padding:12px}
 .rvdev{background:#2a2314;border:1px solid #7a5f1f;color:#ffd98a;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:6px;line-height:1.7}
   @font-face{font-family:Cairo;src:url('/assets/fonts/Cairo-var.ttf') format('truetype');font-weight:200 900;font-display:swap}
   @font-face{font-family:Tajawal;src:url('/assets/fonts/Tajawal-Regular.ttf') format('truetype');font-weight:400}
@@ -840,17 +860,31 @@ function renderReviewSheet(d){
   card.innerHTML = `
     <div class="rvhead"><b>${d.title}</b><button class="ghost small" id="rvclose">إغلاق</button></div>
     <div class="kv"><span>${isVideo ? 'فيديو + كروت + بوست' : 'بوست / كابشن'}</span>${rvPill(qStatus || d.review.status)}</div>
-    ${isVideo ? `<video id="rvvid" controls playsinline preload="metadata" poster="${d.thumbnail || ''}"></video>
+    ${isVideo ? `<div class="rvplayer" id="rvplayer">
+        <video id="rvvid" controls playsinline webkit-playsinline preload="metadata" poster="${d.thumbnail || ''}"></video>
+        <button class="rvplay" id="rvplaybig" aria-label="شغّل">▶ شغّل الفيديو</button>
+        <div class="rvload" id="rvload">بيحمّل الفيديو…</div>
+      </div>
       <div class="row">
         <button class="ghost small" data-v="short">الشورت${d.short && d.short.duration ? ' • ' + d.short.duration + 'ث' : ''}</button>
         <button class="ghost small" data-v="long">اللونج${d.long && d.long.duration ? ' • ' + d.long.duration + 'ث' : ''}</button>
       </div>` : `<div class="hint" style="margin-top:10px">مفيش فيديو للمشروع ده — راجع النص والكابشن بس.</div>`}
     ${d.cards && d.cards.length ? `<div class="hint" style="margin-top:12px">الكروت (${d.cards.length}) — اسحب لتشوفهم كلهم</div>
-      <div class="rvcards">${d.cards.map(c => `<img src="${c.url}" alt="${c.name}" loading="lazy">`).join('')}</div>` : ''}
+      <div class="rvcards" id="rvcards">${d.cards.map(c => `<img src="${c.url}" alt="${c.name}" loading="lazy">`).join('')}</div>` : ''}
+    ${isVideo ? `<div class="cardblock">
+      <div class="rvhead2">صورة الكارت</div>
+      <div class="hint">${d.card_photo_url ? 'الكروت دلوقتي معمولة بالصورة دي:' : 'الكروت معمولة بالصورة الافتراضية — اختار صورك تحت.'}</div>
+      ${d.card_photo_url ? `<img class="rvphoto" id="rvcurshot" src="${d.card_photo_url}" alt="صورة الكارت">` : ''}
+      <div class="row"><button class="green small" id="rvupload">ارفع صورة من موبايلك</button></div>
+      <input type="file" id="rvphotoinput" accept="image/*" class="hidden">
+      <div class="hint" id="rvphotosmsg">${(d.images||[]).length ? 'صور المشروع — اضغط على أي صورة تختارها للكارت:' : 'مفيش صور مرفوعة للمشروع ده لسه.'}</div>
+      <div class="rvgrid" id="rvphotos">${(d.images||[]).map(im => `<img src="${im.url}" data-img="${im.url}" alt="${im.name}" loading="lazy" class="${d.card_photo_url && d.card_photo_url.endsWith(im.url.split('/').pop()) ? 'on' : ''}">`).join('')}</div>
+    </div>` : ''}
     ${!isVideo && (d.points || []).length ? `<div class="hint" style="margin-top:12px">النقط اللي في الفيديو</div>
       <ul class="newlist">${d.points.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
-    <div class="hint" style="margin-top:12px">الكابشن — عدّله قبل النشر</div>
+    <div class="hint" style="margin-top:12px">الكابشن — اضغط عليه يفتح كامل</div>
     <div class="qtabs">${Object.keys(PLAT).map(p => `<button class="ghost small ${p===plat?'on':''}" data-plat="${p}">${PLAT[p]}</button>`).join('')}</div>
+    <div class="rvcapopen" id="rvcapopen" role="button" tabindex="0">اضغط لفتح الكابشن كامل ونسخه</div>
     <textarea id="rvcap" style="min-height:160px">${caps[plat]}</textarea>
     <div class="hint" style="margin-top:10px">الكابشن النهائي قبل النشر — مسافة واحدة قبل أول هاشتاج، من غير تكرار</div>
     <pre id="rvcapfinal" style="white-space:pre-wrap;word-break:break-word;background:#0d1117;border:1px solid #2a2f3a;border-radius:10px;padding:10px;margin:6px 0 0;font-family:inherit;font-size:13px;line-height:1.8"></pre>
@@ -900,13 +934,87 @@ function renderReviewSheet(d){
   });
 
   if(isVideo){
-    const v = $('#rvvid');
-    const src = p => (p && (p.preview || p.url)) || '';
-    const play = p => { if(!p) return; v.src = src(p); v.load(); v.play().catch(()=>{}); };
-    card.querySelectorAll('[data-v]').forEach(b => b.onclick = () => play(b.dataset.v === 'long' ? d.long : d.short));
-    v.onerror = () => { if(v.src.includes('_preview.mp4')) v.src = v.src.replace('_preview.mp4', '.mp4'); };
-    play(d.short || d.long);
+    const v = $('#rvvid'), load = $('#rvload'), big = $('#rvplaybig');
+    const showLoad = on => load && load.classList.toggle('on', !!on);
+    const start = p => {
+      if(!p) return;
+      if(big) big.classList.add('hidden');
+      showLoad(true);
+      v.src = (p.preview || p.url); v.load();
+      v.play().catch(()=>{});
+    };
+    v.addEventListener('loadeddata', () => showLoad(false));
+    v.addEventListener('playing', () => showLoad(false));
+    v.addEventListener('waiting', () => showLoad(true));
+    v.addEventListener('canplay', () => showLoad(false));
+    v.onerror = () => {
+      if(v.src.includes('_preview.mp4')){ v.src = v.src.replace('_preview.mp4', '.mp4'); v.load(); v.play().catch(()=>{}); showLoad(false); return; }
+      showLoad(false);
+      msg('الفيديو مش بيتحمّل — جرّب تاني أو افتحه من الأرشيف');
+    };
+    if(big) big.onclick = () => start(current);
+    let current = d.short || d.long;
+    card.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+      current = b.dataset.v === 'long' ? d.long : d.short;
+      card.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b));
+      start(current);
+    });
+    start(current);
   }
+
+  // ---------- صور الكارت
+  const photoInput = $('#rvphotoinput');
+  const uploadBtn = $('#rvupload');
+  const setPhotosMsg = t => { const el = $('#rvphotosmsg'); if(el) el.textContent = t; };
+  const applyPhoto = async (imageNameOrPath) => {
+    setPhotosMsg('ببني الكارت بالصورة دي…');
+    try{
+      const r = await post('/api/cards/photo', {id: d.id, image: imageNameOrPath});
+      toast('الكارت اتعمل بالصورة الجديدة ✓', {ok:true});
+      const dd = await api('/api/review/item?id=' + encodeURIComponent(d.id));
+      closeReview();
+      openReview(dd.id);
+    }catch(e){ setPhotosMsg(e.message || 'الصورة ما اشتغلتش'); }
+  };
+  if(uploadBtn) uploadBtn.onclick = () => photoInput && photoInput.click();
+  if(photoInput) photoInput.onchange = async () => {
+    const f = photoInput.files && photoInput.files[0];
+    if(!f) return;
+    setPhotosMsg('برفع الصورة…');
+    const fd = new FormData(); fd.append('file', f, f.name);
+    try{
+      const r = await fetch('/api/upload?project=' + encodeURIComponent(d.id), {method:'POST', body: fd}).then(x => x.json());
+      const saved = (r.images || [])[0];
+      if(!saved) throw new Error('الرفع ما رجعش ملف');
+      await applyPhoto(saved);
+    }catch(e){ setPhotosMsg(e.message || 'الرفع فشل'); }
+  };
+  card.querySelectorAll('#rvphotos img').forEach(im => im.onclick = () => {
+    card.querySelectorAll('#rvphotos img').forEach(x => x.classList.remove('on'));
+    im.classList.add('on');
+    applyPhoto(im.dataset.img.split('/').pop());
+  });
+
+  // ---------- الكابشن كامل
+  const openCap = $('#rvcapopen');
+  if(openCap) openCap.onclick = () => {
+    const text = capBox.value || '';
+    const m = document.createElement('div');
+    m.className = 'rvcapmodal';
+    m.innerHTML = `<div class="box">
+      <div class="rvhead"><b>${PLAT[plat]} — الكابشن كامل</b><button class="ghost small" id="capx">إغلاق</button></div>
+      <pre id="captext"></pre>
+      <div class="row"><button class="green" id="capcopy">انسخ الكابشن</button></div>
+    </div>`;
+    document.body.appendChild(m);
+    m.querySelector('#captext').textContent = text;
+    m.querySelector('#capx').onclick = () => m.remove();
+    m.querySelector('#capcopy').onclick = async () => {
+      try{ await navigator.clipboard.writeText(text); toast('اتنسخ ✓', {ok:true}); }
+      catch(e){ toast('النسخ مش متاح — اضغط مطولًا على النص', {error:true}); }
+    };
+    m.onclick = ev => { if(ev.target === m) m.remove(); };
+  };
 
   $('#rvsavecap').onclick = ev => busy(ev.currentTarget, async () => {
     const payload = {id: d.id, captions: {}};

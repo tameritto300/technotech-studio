@@ -122,6 +122,30 @@ def _placeholder_person(h: int) -> Image.Image:
     return img
 
 
+def _feather(im: Image.Image, side: str = "left", amount: float = 0.16) -> Image.Image:
+    """يذوّب حواف الصورة في الخلفية (قاعدة 14: ممنوع خط قطع مستقيم)."""
+    from PIL import ImageFilter
+    w, h = im.size
+    mask = Image.new("L", (w, h), 255)
+    d = ImageDraw.Draw(mask)
+    span = max(6, int(w * amount))
+    for i in range(span):
+        a = int(255 * (i / span) ** 1.25)
+        if side in ("left", "both"):
+            d.line([(i, 0), (i, h)], fill=a)
+        if side in ("right", "both"):
+            d.line([(w - 1 - i, 0), (w - 1 - i, h)], fill=a)
+    # ذوبان سفلي خفيف برضه
+    span_v = max(4, int(h * 0.05))
+    for i in range(span_v):
+        a = int(255 * (i / span_v) ** 1.4)
+        d.line([(0, h - 1 - i), (w, h - 1 - i)], fill=a)
+    mask = mask.filter(ImageFilter.GaussianBlur(max(3, w // 70)))
+    im = im.copy()
+    im.putalpha(Image.composite(im.getchannel("A"), Image.new("L", (w, h), 0), mask))
+    return im
+
+
 def _person_image(cfg: dict, h: int) -> Image.Image:
     photos_dir = Path(cfg["paths"]["photos"])
     for ext in ("png", "webp", "jpg", "jpeg"):
@@ -129,7 +153,8 @@ def _person_image(cfg: dict, h: int) -> Image.Image:
         if p.exists():
             im = Image.open(p).convert("RGBA")
             ratio = h / im.height
-            return im.resize((int(im.width * ratio), h), Image.LANCZOS)
+            im = im.resize((int(im.width * ratio), h), Image.LANCZOS)
+            return _feather(im, "both", 0.14)
     return _placeholder_person(h)
 
 
@@ -156,14 +181,15 @@ def opening_card(cfg: dict, title: str, kicker: str, size: tuple[int, int], seed
     d = ImageDraw.Draw(img)
 
     if vertical:
-        person = _person_image(cfg, int(h * 0.40))
-        img.alpha_composite(person, (int(w * 0.04), h - person.height))
+        person = _person_image(cfg, int(h * 0.58))
+        px = (w - person.width) // 2
+        img.alpha_composite(person, (max(0, px), h - person.height))
         lock = logo_lockup(cfg, int(h * 0.048))
         img.alpha_composite(lock, (int(w * 0.06), int(h * 0.030)))
 
         margin = int(w * 0.07)
-        block, f, pad = _title_block(title, w - margin * 2, int(h * 0.24), int(h * 0.075))
-        top = int(h * 0.115)
+        block, f, pad = _title_block(title, w - margin * 2, int(h * 0.19), int(h * 0.068))
+        top = int(h * 0.10)
         _paste_right(img, block, w - margin, top, pad)
         kf = T.bold(int(h * 0.021))
         T.draw_rtl(d, (w - margin, top - int(h * 0.032)), kicker, kf, (*CYAN, 240), anchor="ra")
@@ -195,14 +221,17 @@ def end_card(cfg: dict, size: tuple[int, int]) -> Image.Image:
     img = glow_background(w, h, 11)
     d = ImageDraw.Draw(img)
     main = "اشترك في قناتي"
-    block, f, pad = _title_block(main, int(w * 0.70), int(h * 0.20), int(h * 0.105))
-    _paste_right(img, block, (w + block.width - pad * 2) // 2 + pad, int(h * 0.28), pad)
-    nf = T.bold(int(h * 0.048))
-    T.draw_rtl(d, (w // 2, int(h * 0.55)), cfg["channel"]["name"], nf, (255, 255, 255, 250), anchor="ma")
+    block, f, pad = _title_block(main, int(w * 0.62), int(h * 0.15), int(h * 0.085))
+    _paste_right(img, block, (w + block.width - pad * 2) // 2 + pad, int(h * 0.245), pad)
+    # قاعدة 15: اسم القناة كبير وواضح، و«اشترك في قناتي» فوقه
+    name = cfg["channel"]["name"]
+    nb, nf2, npad = _title_block(name, int(w * 0.78), int(h * 0.22), int(h * 0.135))
+    name_top = int(h * 0.45)
+    _paste_right(img, nb, (w + nb.width - npad * 2) // 2 + npad, name_top, npad)
     hf = T.font(T.LATIN_BOLD, int(h * 0.024))
     rows = [f"YouTube  {cfg['channel']['youtube']}", f"TikTok  {cfg['channel']['tiktok']}",
             f"Facebook  {cfg['channel']['facebook']}"]
-    y = int(h * 0.63)
+    y = name_top + nb.height + int(h * 0.02)
     for ln in rows:
         d.text((w // 2, y), ln, font=hf, fill=(178, 208, 235, 235), anchor="ma")
         y += int(h * 0.042)

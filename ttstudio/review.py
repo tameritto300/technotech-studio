@@ -53,6 +53,12 @@ def detail(projects: Path, pid: str, cfg: dict) -> dict:
     thumb = pd / "cards" / "thumbnail.jpg"
     long_v = _video(pd, pid, "long.mp4", man.get("long"))
     short_v = _video(pd, pid, "short.mp4", man.get("short"))
+    images = []
+    idir = pd / "images"
+    if idir.is_dir():
+        images = [{"name": f.name, "url": f"/files/{pid}/images/{f.name}"}
+                  for f in sorted(idir.iterdir(), reverse=True)
+                  if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")]
     pub = _read(pd / "publish_result.json")
     scheduled = [s for s in scheduler.list_all() if s.get("project") == pid]
 
@@ -67,6 +73,9 @@ def detail(projects: Path, pid: str, cfg: dict) -> dict:
         "thumbnail": (f"/files/{pid}/cards/thumbnail.jpg" if thumb.exists()
                       else (cards[0]["url"] if cards else None)),
         "cards": cards,
+        "images": images,
+        "card_photo": man.get("card_photo"),
+        "card_photo_url": (f"/files/{pid}/{man['card_photo']}" if man.get("card_photo") else None),
         "captions": caps,
         "review": store.review_of(pid),
         "queue": store.queue_entry(pid),

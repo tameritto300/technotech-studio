@@ -100,12 +100,22 @@ def run_project(pid: str, spec: dict) -> None:
             JOBS.pop(pid, None)
 
 
+def cfg_with_project_photo(cfg: dict, pd: Path) -> dict:
+    """لو المشروع عنده صورة مختارة، الكروت تستخدمها هي مش الصورة العامة."""
+    ph = pd / "photo"
+    if (ph / "me.jpg").exists():
+        c = json.loads(json.dumps(cfg))
+        c["paths"] = dict(c.get("paths") or {}, photos=str(ph))
+        return c
+    return cfg
+
+
 def regenerate_cards(pid: str) -> dict:
     pd = PROJECTS / pid
     prep_path = pd / "prep.json"
     if not prep_path.exists():
         return {"error": "المشروع لسه ما اتجهزش"}
-    cfg = cfgmod.load_config()
+    cfg = cfg_with_project_photo(cfgmod.load_config(), pd)
     prep = json.loads(prep_path.read_text("utf-8"))
     scr = prep["script"]
     long_size = tuple(cfg["render"]["long_size"])
@@ -728,6 +738,37 @@ class Handler(BaseHTTPRequestHandler):
             res = regenerate_cards(pid)
             if res.get("ok"):
                 store.notify(f"الكروت اتعملت من جديد: {pid}")
+            return self._json(res, 200 if res.get("ok") else 400)
+
+        if p == "/api/cards/photo":
+            pid = payload.get("id")
+            image = str(payload.get("image") or "")
+            pd = PROJECTS / pid
+            src = Path(image) if image else None
+            if src is None or not src.exists():
+                cand = pd / "images" / Path(image).name
+                src = cand if cand.exists() else None
+            if src is None:
+                return self._json({"error": "مش لاقي الصورة دي — ارفعها الأول"}, 404)
+            (pd / "photo").mkdir(parents=True, exist_ok=True)
+            from PIL import Image as _Img
+            im = _Img.open(src).convert("RGB")
+            if max(im.size) > 2000:
+                r = 2000 / max(im.size)
+                im = im.resize((int(im.width * r), int(im.height * r)), _Img.LANCZOS)
+            im.save(pd / "photo" / "me.jpg", quality=94)
+            man_p = pd / "manifest.json"
+            man = {}
+            if man_p.exists():
+                try:
+                    man = json.loads(man_p.read_text("utf-8"))
+                except Exception:  # noqa: BLE001
+                    man = {}
+            man["card_photo"] = "photo/me.jpg"
+            man_p.write_text(json.dumps(man, ensure_ascii=False, indent=2), "utf-8")
+            res = regenerate_cards(pid)
+            res["photo"] = f"/files/{pid}/photo/me.jpg"
+            store.notify(f"الكروت اتعملت من جديد بصورة المستخدم: {pid}")
             return self._json(res, 200 if res.get("ok") else 400)
 
         if p == "/api/retry":

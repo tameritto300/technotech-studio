@@ -97,7 +97,12 @@ def build_video(segments: list[dict], size: tuple[int, int], out_path: Path, wor
 
     def _one(job):
         i, dur, out, seg = job
-        return scene_clip(seg["frame"], seg["audio"], dur, size, out, fps=fps, zoom=zoom, pad=pad)
+        if out.exists() and out.stat().st_size > 20000:
+            return out                     # استئناف: الكليب اتعمل قبل كده
+        part = out.with_suffix(".part")
+        scene_clip(seg["frame"], seg["audio"], dur, size, part, fps=fps, zoom=zoom, pad=pad)
+        os.replace(part, out)              # ما يبقاش كليب ناقص لو العملية اتقطعت
+        return out
 
     workers = max(1, min(4, (os.cpu_count() or 1) + 1))
     with ThreadPoolExecutor(max_workers=workers) as pool:
