@@ -32,19 +32,32 @@ def check_facebook(cfg: dict) -> dict:
         if r.status_code >= 400:
             return _res(error=f"فيسبوك رفض التوكن: {r.json().get('error', {}).get('message', r.status_code)}")
         me = r.json()
-        page_id = (fb.get("page_id") or me.get("id") or "").strip()
+        page_id = (fb.get("page_id") or "").strip()
         name = me.get("name", "")
         can_post = False
+        pages = []
+        # توكن نظام (system user): الصفحات بتيجي من /me/accounts مش من /me
         try:
-            p = requests.get(f"{GRAPH}/{page_id}", timeout=TIMEOUT,
-                             params={"fields": "name,fan_count", "access_token": token})
-            if p.status_code < 400:
-                data = p.json()
-                name = data.get("name", name)
-                can_post = bool(page_id)
+            acc = requests.get(f"{GRAPH}/me/accounts", timeout=TIMEOUT,
+                               params={"fields": "id,name,fan_count", "access_token": token})
+            if acc.status_code < 400:
+                pages = (acc.json().get("data") or [])
         except requests.RequestException:
-            pass
+            pages = []
+        if pages:
+            page = pages[0]
+            for cand in pages:
+                if "تكنو" in (cand.get("name") or "") or "techno" in (cand.get("name") or "").lower():
+                    page = cand
+                    break
+            page_id = page_id or str(page.get("id", ""))
+            name = page.get("name", name)
+            can_post = bool(page_id)
+        elif not page_id:
+            page_id = me.get("id", "")
+            can_post = bool(page_id)
         return _res(connected=True, account=name, page_id=page_id,
+                    pages=[{"id": p.get("id"), "name": p.get("name")} for p in pages][:5],
                     can_read=True, can_post=can_post, can_upload=can_post)
     except requests.RequestException as exc:
         return _res(error=f"مش قادر أوصل فيسبوك: {exc}")
