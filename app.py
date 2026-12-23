@@ -889,12 +889,31 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/youtube/selftest":
             action = str(payload.get("action") or "upload")
             cfg = cfgmod.load_config()
+            result_file = ROOT / "data" / "yt_selftest.json"
+            result_file.parent.mkdir(parents=True, exist_ok=True)
             if action == "delete":
                 vid = str(payload.get("id") or "").strip()
                 if not vid:
                     return self._json({"error": "محتاج id الفيديو"}, 400)
                 return self._json(publish.youtube_delete(vid, cfg))
-            return self._json(publish.youtube_selftest(cfg))
+            if action == "status":
+                try:
+                    return self._json(json.loads(result_file.read_text("utf-8")))
+                except Exception:  # noqa: BLE001
+                    return self._json({"state": "none"})
+            # upload: في الخلفية عشان الرفع ممكن ياخد دقايق
+            result_file.write_text(json.dumps({"state": "running"}, ensure_ascii=False), "utf-8")
+
+            def _run():
+                try:
+                    res = publish.youtube_selftest(cfgmod.load_config())
+                except Exception as exc:  # noqa: BLE001
+                    res = {"ok": False, "error": str(exc)[:300]}
+                res["state"] = "done"
+                result_file.write_text(json.dumps(res, ensure_ascii=False), "utf-8")
+
+            threading.Thread(target=_run, daemon=True).start()
+            return self._json({"started": True, "poll": "/api/youtube/selftest status"})
 
         if p == "/api/writer":
             mode = str(payload.get("mode") or "").strip()
