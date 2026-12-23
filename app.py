@@ -26,6 +26,7 @@ from ttstudio import dash, gate
 from ttstudio import pipeline, publish, review as review_mod, scheduler, social, store, trends, vault
 from ttstudio import script as script_mod
 from ttstudio import agentqueue
+from ttstudio import connect as connect_mod
 
 ROOT = Path(__file__).resolve().parent
 UI = ROOT / "ui"
@@ -391,6 +392,9 @@ class Handler(BaseHTTPRequestHandler):
                 "stats": store.stats_today(PROJECTS),
                 "notes": store.notes(8),
             })
+        if p == "/api/connect/check":
+            cfg = cfgmod.load_config()
+            return self._json(connect_mod.check_all(cfg))
         if p == "/api/writer":
             cfg = cfgmod.load_config()
             return self._json({"mode": script_mod.mode(cfg),

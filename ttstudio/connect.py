@@ -1,0 +1,114 @@
+"""فحص اتصال حسابات النشر: يوتيوب، تيك توك، صفحة فيسبوك.
+
+كل فحص بيكلم المنصة نفسها بتوكن حقيقي ويرجّع اسم الحساب اللي اترجع من
+المنصة — مش مجرد «الإعدادات موجودة». الفحص للقراءة بس: مفيش أي نشر هنا.
+"""
+from __future__ import annotations
+
+import requests
+
+TIMEOUT = 20
+GRAPH = "https://graph.facebook.com/v21.0"
+YT_TOKEN = "https://oauth2.googleapis.com/token"
+YT_API = "https://www.googleapis.com/youtube/v3"
+TIKTOK = "https://open.tiktokapis.com/v2"
+
+
+def _res(**kw) -> dict:
+    base = {"connected": False, "account": "", "can_read": False,
+            "can_upload": False, "can_post": False, "error": ""}
+    base.update(kw)
+    return base
+
+
+def check_facebook(cfg: dict) -> dict:
+    fb = (cfg.get("publish") or {}).get("facebook") or {}
+    token = (fb.get("page_access_token") or "").strip()
+    if not token:
+        return _res(error="مفيش توكن صفحة (TT_FB_TOKEN)")
+    try:
+        r = requests.get(f"{GRAPH}/me", params={"fields": "id,name", "access_token": token},
+                         timeout=TIMEOUT)
+        if r.status_code >= 400:
+            return _res(error=f"فيسبوك رفض التوكن: {r.json().get('error', {}).get('message', r.status_code)}")
+        me = r.json()
+        page_id = (fb.get("page_id") or me.get("id") or "").strip()
+        name = me.get("name", "")
+        can_post = False
+        try:
+            p = requests.get(f"{GRAPH}/{page_id}", timeout=TIMEOUT,
+                             params={"fields": "name,fan_count", "access_token": token})
+            if p.status_code < 400:
+                data = p.json()
+                name = data.get("name", name)
+                can_post = bool(page_id)
+        except requests.RequestException:
+            pass
+        return _res(connected=True, account=name, page_id=page_id,
+                    can_read=True, can_post=can_post, can_upload=can_post)
+    except requests.RequestException as exc:
+        return _res(error=f"مش قادر أوصل فيسبوك: {exc}")
+
+
+def check_youtube(cfg: dict) -> dict:
+    yt = (cfg.get("publish") or {}).get("youtube") or {}
+    cid = (yt.get("client_id") or "").strip()
+    secret = (yt.get("client_secret") or "").strip()
+    refresh = (yt.get("refresh_token") or "").strip()
+    missing = [n for n, v in (("client_id", cid), ("client_secret", secret),
+                              ("refresh_token", refresh)) if not v]
+    if missing:
+        return _res(error="ناقص: " + ", ".join(missing))
+    try:
+        t = requests.post(YT_TOKEN, timeout=TIMEOUT, data={
+            "client_id": cid, "client_secret": secret,
+            "refresh_token": refresh, "grant_type": "refresh_token"})
+        if t.status_code >= 400:
+            return _res(error=f"جوجل رفض الـ refresh token: {t.json().get('error', t.status_code)}")
+        access = t.json().get("access_token", "")
+        ch = requests.get(f"{YT_API}/channels", timeout=TIMEOUT,
+                          params={"part": "snippet,statistics", "mine": "true"},
+                          headers={"Authorization": f"Bearer {access}"})
+        if ch.status_code >= 400:
+            return _res(error=f"YouTube رفض القراءة: {ch.status_code}")
+        items = (ch.json().get("items") or [])
+        if not items:
+            return _res(error="التوكن شغال بس مفيش قناة على الحساب ده")
+        it = items[0]
+        stats = it.get("statistics") or {}
+        return _res(connected=True, account=it["snippet"]["title"],
+                    channel_id=it.get("id", ""),
+                    subscribers=stats.get("subscriberCount"),
+                    videos=stats.get("videoCount"),
+                    can_read=True, can_upload=True)
+    except requests.RequestException as exc:
+        return _res(error=f"مش قادر أوصل يوتيوب: {exc}")
+
+
+def check_tiktok(cfg: dict) -> dict:
+    tk = (cfg.get("publish") or {}).get("tiktok") or {}
+    token = (tk.get("access_token") or "").strip()
+    if not token:
+        return _res(error="مفيش access token لتيك توك (TT_TIKTOK_TOKEN)")
+    try:
+        r = requests.get(f"{TIKTOK}/user/info/", timeout=TIMEOUT,
+                         params={"fields": "open_id,display_name,username,follower_count"},
+                         headers={"Authorization": f"Bearer {token}"})
+        if r.status_code >= 400:
+            return _res(error=f"تيك توك رفض التوكن: {r.status_code}")
+        data = r.json().get("data") or {}
+        user = data.get("user") or {}
+        name = user.get("display_name") or user.get("username") or ""
+        if not name:
+            return _res(error="الرد مش فيه بيانات مستخدم — يمكن الـ scope ناقص")
+        return _res(connected=True, account=name, followers=user.get("follower_count"),
+                    can_read=True)
+    except requests.RequestException as exc:
+        return _res(error=f"مش قادر أوصل تيك توك: {exc}")
+
+
+def check_all(cfg: dict) -> dict:
+    out = {"youtube": check_youtube(cfg), "tiktok": check_tiktok(cfg),
+           "facebook": check_facebook(cfg)}
+    out["gate"] = "النشر لسه بيعدي على المراجعة والموافقة — الفحص ده للقراءة بس"
+    return out
