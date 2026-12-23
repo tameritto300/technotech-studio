@@ -21,6 +21,7 @@
 .rvrule{display:flex;flex-direction:column;gap:2px;background:#161b22;border:1px solid #2a2f3a;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px}
 .rvrule b{color:#ffb86b}
 .rvrule span{color:#c9d1d9;line-height:1.7}
+.rvdev{background:#2a2314;border:1px solid #7a5f1f;color:#ffd98a;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:6px;line-height:1.7}
   @font-face{font-family:Cairo;src:url('/assets/fonts/Cairo-var.ttf') format('truetype');font-weight:200 900;font-display:swap}
   @font-face{font-family:Tajawal;src:url('/assets/fonts/Tajawal-Regular.ttf') format('truetype');font-weight:400}
   @font-face{font-family:Tajawal;src:url('/assets/fonts/Tajawal-Bold.ttf') format('truetype');font-weight:700 900}
@@ -1263,9 +1264,13 @@ async function loadRules(){
 function rulesHtml(chk){
   if(!chk) return '<div class="hint">مفيش فحص لسه</div>';
   const fails = chk.failures || [];
+  const devs = chk.deviations || [];
   const ok = (chk.checks || []).filter(c => c.ok);
   if(!fails.length){
-    return `<div class="rvok">✓ كل القواعد اللي بتتفحص آليًا عدّت (${ok.length} فحص)</div>`;
+    const devLine = devs.length
+      ? `<div class="rvdev">⚠ ${(chk.checks.find(c=>c.code==='explicit_override')||{}).note || ('طلب صريح — اتجاوز ' + devs.length + ' قاعدة')}</div>`
+      : '';
+    return devLine + `<div class="rvok">✓ كل القواعد اللي بتتفحص آليًا عدّت (${ok.length} فحص)</div>`;
   }
   return `<div class="rvfail">✗ النشر موقوف — ${fails.length} قاعدة مش متحققة</div>` +
     fails.map(f => `<div class="rvrule"><b>قاعدة ${f.rule} — ${f.title}</b><span>${f.why}</span></div>`).join('') +

@@ -100,6 +100,22 @@ class RulesCheckTest(unittest.TestCase):
         codes = {f["code"] for f in rules.check(pd, cards_ok=True)["failures"]}
         self.assertIn("music", codes)
 
+    def test_explicit_request_overrides_and_reports(self):
+        """القاعدة الأولى: طلب صريح (فيديو ١٥ دقيقة) ما يمنعش — يسجّل سطر مخالفة."""
+        pd = make_project(self.root)
+        rewrite_manifest(pd, lambda m: m["long"].update(duration=900.0))
+        blocked = rules.check(pd, cards_ok=True)
+        self.assertFalse(blocked["ok"])
+        self.assertIn("long_too_long", {f["code"] for f in blocked["failures"]})
+
+        ok = rules.check(pd, cards_ok=True, explicit="فيديو ١٥ دقيقة")
+        self.assertTrue(ok["ok"])
+        self.assertEqual(ok["failures"], [])
+        self.assertIn("long_too_long", {d["code"] for d in ok["deviations"]})
+        note = rules.deviation_note("فيديو ١٥ دقيقة", ok["deviations"])
+        self.assertIn("قاعدة 6", note)
+        self.assertIn(rules.OVERRIDE_RULE, rules.prompt_block())
+
     def test_cards_must_be_reviewed(self):
         pd = make_project(self.root)
         chk = rules.check(pd, cards_ok=False)

@@ -30,7 +30,7 @@ DEFAULT_GROUPS = [
 
 def _blank() -> dict:
     return {"groups": DEFAULT_GROUPS, "log": [], "notes": [], "review": {}, "assets": [],
-            "posts": [], "queue": [], "cards_ok": {}}
+            "posts": [], "queue": [], "cards_ok": {}, "explicit": {}}
 
 
 def load() -> dict:
@@ -158,6 +158,20 @@ def set_cards_ok(project: str, ok: bool = True) -> dict:
             {"ok": True, "at": time.strftime("%Y-%m-%d %H:%M")} if ok else {"ok": False})
         save(data)
         return data["cards_ok"][project]
+
+
+def set_explicit(project: str, text: str) -> dict:
+    """طلب المستخدم الصريح في اللحظة (القاعدة الأولى) — بيتسجل مع المشروع."""
+    with LOCK:
+        data = load()
+        data.setdefault("explicit", {})[project] = {
+            "text": (text or "").strip(), "at": time.strftime("%Y-%m-%d %H:%M")}
+        save(data)
+        return data["explicit"][project]
+
+
+def explicit_of(project: str) -> str:
+    return ((load().get("explicit") or {}).get(project) or {}).get("text", "")
 
 
 def cards_ok(project: str) -> bool:

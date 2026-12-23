@@ -76,7 +76,9 @@ def detail(projects: Path, pid: str, cfg: dict) -> dict:
                             "facebook": publish.facebook_ready(cfg),
                             "tiktok": publish.tiktok_ready(cfg)},
         "cards_ok": store.cards_ok(pid),
-        "rules_check": rules_mod.check(pd, cards_ok=store.cards_ok(pid)),
+        "explicit": store.explicit_of(pid),
+        "rules_check": rules_mod.check(pd, cards_ok=store.cards_ok(pid),
+                                       explicit=store.explicit_of(pid)),
     }
 
 
@@ -87,7 +89,8 @@ def approve(projects: Path, pid: str, platforms: list[str] | None) -> dict:
     رقم القاعدة وسببها بالعربي بدل رسالة عامة.
     """
     pd = projects / pid
-    chk = rules_mod.check(pd, platforms, cards_ok=store.cards_ok(pid))
+    chk = rules_mod.check(pd, platforms, cards_ok=store.cards_ok(pid),
+                          explicit=store.explicit_of(pid))
     if not chk["ok"]:
         store.notify(f"النشر موقوف — {rules_mod.summary(chk['failures'])}", "warn")
         return {"ok": False, "blocked": True, "rules_check": chk,
@@ -157,7 +160,8 @@ def publish_item(item_id: str, projects: Path, cfg: dict) -> dict:
         return {"error": "العنصر مش موجود في طابور النشر"}
     if item.get("kind") == "video" and item.get("project"):
         chk = rules_mod.check(projects / item["project"], item.get("platforms"),
-                              cards_ok=store.cards_ok(item["project"]))
+                              cards_ok=store.cards_ok(item["project"]),
+                              explicit=store.explicit_of(item["project"]))
         if not chk["ok"]:
             store.queue_set(item_id, "موقوف — قواعد")
             return {"ok": False, "blocked": True, "rules_check": chk,

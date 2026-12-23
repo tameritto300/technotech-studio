@@ -27,6 +27,7 @@ SPECS = {
 }
 SHORT_MAX_SECONDS = 40      # قاعدة 6: الشورت 40 ثانية كحد أقصى
 LONG_MIN_SECONDS = 170      # قاعدة 6: الطويل 3–4 دقايق
+LONG_MAX_SECONDS = 260      # قاعدة 6: أقصى 4 دقايق (+ هامش)
 MIN_SECONDS = 10            # قاعدة 6: أي فيديو أقل من 10 ثواني مرفوض
 SAFE_VERTICAL = {"top": 160, "bottom": 420, "right": 170, "left": 80}   # قاعدة 21
 
@@ -36,6 +37,11 @@ URL_RE = re.compile(r"https?://[^\s]+")
 HASHTAG_RE = re.compile(r"#[\w\u0600-\u06FF\u0750-\u077F]+")
 CTA_WORDS = ("اشترك", "اشتركوا", "تابع", "متابعة", "فعّل الجرس", "subscribe")
 CHANNEL_TAGS = ("#تكنو_تك", "#technotech", "#تكنوتك")
+
+# القاعدة الأولى: طلب المستخدم الصريح في اللحظة يتقدم على أي قاعدة ثابتة.
+OVERRIDE_RULE = ("طلب المستخدم الصريح في اللحظة يتقدم على أي قاعدة ثابتة في هذا الملف. "
+                 "نفّذ ما يطلبه حرفيًا، واذكر المخالفة في سطر واحد للمراجعة، "
+                 "ولا ترفض ولا تسأل عنه.")
 
 PLATFORM_HOSTS = {
     "youtube": ("youtube.com", "youtu.be"),
@@ -63,6 +69,7 @@ def rule_count() -> int:
 def payload() -> dict:
     """اللي بيتحط في طلب الأجنت: القواعد كاملة + المصدر."""
     return {"source": SOURCE, "updated": UPDATED, "rules_count": rule_count(),
+            "rule_1_override": OVERRIDE_RULE,
             "text": text(),
             "hard": ("القواعد دي إلزامية. أي سكربت أو كابشن أو كارت لازم يلتزم بيها، "
                      "ولو حاجة منها مش قابلة للتنفيذ قول كده صريح بدل ما تتجاهلها.")}
@@ -72,6 +79,7 @@ def prompt_block() -> str:
     """بلوك القيود اللي بيدخل في system prompt بتاع الكاتب."""
     return (
         "\n\n=== قواعد القناة المعتمدة (ملزم تنفيذها حرفيًا) ===\n"
+        f"القاعدة الأولى (تسبق كل القواعد): {OVERRIDE_RULE}\n"
         f"المصدر: {SOURCE} — آخر تحديث {UPDATED}. دي مش خلفية، دي شروط قبول: "
         "أي مخرج بيخالف أي بند منها بيترفض قبل النشر.\n\n"
         + text()
@@ -139,7 +147,7 @@ def _captions_text(man: dict) -> dict:
 
 
 def check(project_dir: Path, platforms: list[str] | None = None,
-          cards_ok: bool = False) -> dict:
+          cards_ok: bool = False, explicit: str = "") -> dict:
     """فحص المشروع على القواعد اللي تتنفّذ آليًا.
 
     بيرجّع {"ok": bool, "failures": [...], "checks": [...]، "source": ...}
@@ -186,6 +194,11 @@ def check(project_dir: Path, platforms: list[str] | None = None,
             elif key == "short" and dur < MIN_SECONDS:
                 failures.append(_fail("6", "short_short", "مدة الشورت",
                                       f"الشورت {dur} ثانية — أي فيديو أقل من 10 ثواني مرفوض"))
+            elif key == "long" and dur > LONG_MAX_SECONDS:
+                failures.append(_fail("6", "long_too_long", "مدة اللونج",
+                                      f"اللونج {dur} ثانية والقاعدة 3–4 دقايق "
+                                      f"(أقصى {LONG_MAX_SECONDS} ثانية) — لو المستخدم طلب أطول، "
+                                      f"سجّل الطلب الصريح وهيتمشي مع سطر مخالفة"))
             elif key == "long" and dur < LONG_MIN_SECONDS:
                 failures.append(_fail("6", "long_short", "مدة اللونج",
                                       f"اللونج {dur} ثانية والمطلوب 3–4 دقايق "
@@ -275,8 +288,25 @@ def check(project_dir: Path, platforms: list[str] | None = None,
         checks.append({"code": "music", "rule": "18", "ok": True,
                        "title": "مفيش موسيقى", "note": "مؤثرات بس"})
 
-    return {"ok": not failures, "failures": failures, "checks": checks,
+    deviations = []
+    if explicit and failures:
+        # القاعدة الأولى: طلب صريح من المستخدم = تنفيذ + سطر مخالفة للمراجعة، مش منع.
+        deviations = [dict(f, deviation=True) for f in failures]
+        checks.append({"code": "explicit_override", "rule": "1", "ok": True,
+                       "title": "طلب صريح من المستخدم",
+                       "note": deviation_note(explicit, deviations)})
+        failures = []
+
+    return {"ok": not failures, "failures": failures, "deviations": deviations,
+            "explicit": explicit, "checks": checks,
             "source": SOURCE, "updated": UPDATED, "rules_count": rule_count()}
+
+
+def deviation_note(explicit: str, deviations: list[dict]) -> str:
+    """سطر واحد للمراجعة: إيه اللي المستخدم طلبه وإيه القواعد اللي اتعارضت معاه."""
+    rules_hit = sorted({f["rule"] for f in deviations}, key=lambda x: int(x) if x.isdigit() else 99)
+    return (f"طلب صريح: {explicit.strip()} — نفّذت زي ما طلب؛ "
+            f"اتعارض مع قاعدة {' و'.join(rules_hit)}، وده مسجّل للمراجعة مش مانع للنشر")
 
 
 def summary(failures: list[dict]) -> str:

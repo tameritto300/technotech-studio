@@ -779,6 +779,15 @@ class Handler(BaseHTTPRequestHandler):
             res = review_mod.approve(PROJECTS, payload.get("id"), payload.get("platforms"))
             return self._json(res, 409 if res.get("blocked") else 200)
 
+        if p == "/api/review/explicit":
+            pid = payload.get("id")
+            res = store.set_explicit(pid, str(payload.get("text") or ""))
+            store.notify(f"طلب صريح مسجّل: {res['text'][:60]}")
+            return self._json({"ok": True, "explicit": res,
+                               "rules_check": rules_mod.check(
+                                   PROJECTS / pid, cards_ok=store.cards_ok(pid),
+                                   explicit=store.explicit_of(pid))})
+
         if p == "/api/review/cards-ok":
             pid = payload.get("id")
             res = store.set_cards_ok(pid, bool(payload.get("ok", True)))
