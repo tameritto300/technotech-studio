@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 TIMEOUT = 60.0
-CONCURRENCY = 3
+CONCURRENCY = 6
 GEMINI_TTS_MODEL = "gemini-2.5-flash-preview-tts"
 DEFAULT_GEMINI_VOICE = "Fenrir"     # اختيار المستخدم — صوت شاب مصري مقبول عنده
 
