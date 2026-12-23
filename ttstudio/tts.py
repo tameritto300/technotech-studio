@@ -54,10 +54,41 @@ def diacritize(text: str, cfg: dict) -> str:
     return text
 
 
-def diacritize_many(texts: list[str], cfg: dict, batch: int = 20) -> list[str]:
-    """تشكيل دفعات: نداء واحد لكل ٢٠ مقطع، وبيرجع نفس عدد النصوص بالترتيب."""
+def _diac_batch(chunk: list[str], base: str, key: str) -> list[str]:
     import json as _json
     import re as _re
+
+    import requests
+
+    prompt = ("حوّل كل نص لمصري عامي طبيعي وحط عليه تشكيل كامل عشان يتقرأ صح في تحويل النص لصوت. "
+              "متغيرش المعنى ومتزيدش كلام، وكل عنصر يفضل منفصل. "
+              "رجّع JSON فقط: {\"texts\": [\"...\"]} بنفس الترتيب والعدد.\n\n"
+              + _json.dumps(chunk, ensure_ascii=False))
+    body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.3, "responseMimeType": "application/json"}}
+    for model in ("gemini-3.5-flash", "gemini-flash-latest"):
+        try:
+            r = requests.post(f"{base}/models/{model}:generateContent",
+                              headers={"x-goog-api-key": key}, json=body, timeout=90)
+            if r.status_code != 200:
+                continue
+            raw = "".join(p.get("text", "") for p in
+                          r.json()["candidates"][0]["content"].get("parts") or [])
+            raw = _re.sub(r"^```(?:json)?|```$", "", raw.strip(), flags=_re.M).strip()
+            got = _json.loads(raw).get("texts") or []
+            if got:
+                return got
+        except Exception:  # noqa: BLE001
+            continue
+    return []
+
+
+def diacritize_many(texts: list[str], cfg: dict, batch: int = 20) -> list[str]:
+    """تشكيل دفعات: نداء واحد لكل ٢٠ مقطع، وبيرجع نفس عدد النصوص بالترتيب."""
+    import json
+    import json as _json
+    import re as _re
+    from pathlib import Path as _Path
 
     import requests
 
@@ -66,9 +97,17 @@ def diacritize_many(texts: list[str], cfg: dict, batch: int = 20) -> list[str]:
     if not key:
         return texts
     base = (llm.get("base_url") or "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
+    cache_path = Path(cfg.get("paths", {}).get("cache", "/tmp")) / "diac_cache.json"
+    try:
+        cache = json.loads(cache_path.read_text("utf-8"))
+    except Exception:  # noqa: BLE001
+        cache = {}
     out: list[str] = []
     for i in range(0, len(texts), batch):
         chunk = texts[i:i + batch]
+        if all(t in cache for t in chunk):
+            out.extend(cache[t] for t in chunk)
+            continue
         prompt = ("حوّل كل نص لمصري عامي طبيعي وحط عليه تشكيل كامل عشان يتقرأ صح في تحويل النص لصوت. "
                   "متغيرش المعنى ومتزيدش كلام، وكل عنصر يفضل منفصل. "
                   "رجّع JSON فقط: {\"texts\": [\"...\"]} بنفس الترتيب والعدد.\n\n"
@@ -91,8 +130,17 @@ def diacritize_many(texts: list[str], cfg: dict, batch: int = 20) -> list[str]:
             except Exception:  # noqa: BLE001
                 got = []
         if len(got) != len(chunk):
-            got = [diacritize(t, cfg) for t in chunk]     # احتياطي: واحد واحد
+            # محاولة تانية بدفعة أصغر، وبعدها نكمّل بالنص الأصلي بدل ٢٠ نداء فردي
+            small = _diac_batch(chunk[:8], base, key)
+            got = small if len(small) == min(8, len(chunk)) else chunk[:len(chunk)]
+            got = list(got) + chunk[len(got):]
+        for t, g in zip(chunk, got):
+            cache[t] = g
         out.extend(got)
+        try:
+            cache_path.write_text(json.dumps(cache, ensure_ascii=False), "utf-8")
+        except Exception:  # noqa: BLE001
+            pass
     return out
 
 

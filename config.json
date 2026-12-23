@@ -15,7 +15,7 @@
   "llm": {
     "enabled": true,
     "base_url": "https://generativelanguage.googleapis.com/v1beta",
-    "api_key": "enc:v1:gAAAAABrLDA5hVDVIsY21AZLkrLdKCckELYa-nmgKxbXH6arXAYc9yV-4dZXk-RjYmmjgYg4So3zgku8HrX21COT5RUzmTwKn8KruE5dHaUn3j21MSis6YyWGZAwfhvyfEThNEY4J_mZh0aLZYJ6nR7QP6l0MgbyZg==",
+    "api_key": "enc:v1:gAAAAABrLDUMHv1SgGDPGw5QRR6vQc5Rbq7jLM7RqBtubVabGPVtiPgxofpnorPm0OOxWPrx0wzvyr0zGT1kqGYjnJb3pcVW9c0z-W2luTS3C4BUdDL80M1_Inz5WMhoB_eUmy3ojWS_f4M1I1wwJMdXy2d9hhQ1EQ==",
     "model": "gemini-3.5-flash-lite",
     "mode": "gemini"
   },
@@ -69,6 +69,7 @@
   },
   "paths": {
     "photos": "assets/photos",
-    "logo": "assets/logo.png"
+    "logo": "assets/logo.png",
+    "cache": "/workspace"
   }
 }
