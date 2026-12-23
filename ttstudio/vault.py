@@ -31,7 +31,8 @@ STATE_FILE = "archive.json"
 LOCK = threading.Lock()
 
 KEEP_DIRS = ("out", "cards")
-KEEP_ROOT = ("manifest.json", "captions.json", "spec.json", "script.json", "publish_result.json")
+KEEP_ROOT = ("manifest.json", "captions.json", "spec.json", "script.json", "prep.json",
+             "status.json", "publish_result.json")
 
 
 # --------------------------------------------------------------------- الواجهة
