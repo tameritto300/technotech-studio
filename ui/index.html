@@ -816,6 +816,8 @@ function renderReviewSheet(d){
     <div class="hint" style="margin-top:12px">الكابشن — عدّله قبل النشر</div>
     <div class="qtabs">${Object.keys(PLAT).map(p => `<button class="ghost small ${p===plat?'on':''}" data-plat="${p}">${PLAT[p]}</button>`).join('')}</div>
     <textarea id="rvcap" style="min-height:160px">${caps[plat]}</textarea>
+    <div class="hint" style="margin-top:10px">الكابشن النهائي قبل النشر — مسافة واحدة قبل أول هاشتاج، من غير تكرار</div>
+    <pre id="rvcapfinal" style="white-space:pre-wrap;word-break:break-word;background:#0d1117;border:1px solid #2a2f3a;border-radius:10px;padding:10px;margin:6px 0 0;font-family:inherit;font-size:13px;line-height:1.8"></pre>
     <div class="row"><button class="ghost small" id="rvsavecap">احفظ التعديل</button></div>
     <div class="hint" style="margin-top:12px">هيتنشر فين؟</div>
     ${Object.keys(PLAT).map(p => `<label class="plat ${ready[p]?'':'off'}">
@@ -831,11 +833,31 @@ function renderReviewSheet(d){
   const capBox = $('#rvcap');
   const msg = t => { const m = $('#rvmsg'); if(m) m.textContent = t; };
 
+  // نفس قواعد السيرفر (ttstudio/captions.py): مسافة واحدة قبل أول هاشتاج،
+  // مفيش هاشتاج متكرر، والترتيب زي ما هو.
+  const capFinal = (text) => {
+    const tags = [], seen = new Set();
+    const norm = t => '#' + t.replace(/^#+/, '').replace(/\s+/g, '_');
+    let body = String(text || '').replace(/#[\w\u0600-\u06FF\u0750-\u077F]+/g, (m) => {
+      const t = norm(m), k = t.toLowerCase();
+      if(!seen.has(k)){ seen.add(k); tags.push(t); }
+      return ' ';
+    });
+    body = body.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n')
+               .replace(/\n{3,}/g, '\n\n').trim().replace(/[ \t،,]+$/, '');
+    return tags.length ? (body ? body + ' ' + tags.join(' ') : tags.join(' ')) : body;
+  };
+  const finalBox = $('#rvcapfinal');
+  const refreshFinal = () => { if(finalBox) finalBox.textContent = capFinal(capBox.value); };
+  capBox.oninput = refreshFinal;
+  refreshFinal();
+
   card.querySelectorAll('[data-plat]').forEach(b => b.onclick = () => {
     caps[plat] = capBox.value;
     plat = b.dataset.plat;
     card.querySelectorAll('[data-plat]').forEach(x => x.classList.toggle('on', x.dataset.plat === plat));
     capBox.value = caps[plat];
+    refreshFinal();
   });
 
   if(isVideo){
