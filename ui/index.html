@@ -16,6 +16,11 @@
 <link rel="apple-touch-startup-image" href="/icons/splash-1242x2208.png" media="(device-width:414px) and (device-height:736px) and (-webkit-device-pixel-ratio:3)">
 <link rel="apple-touch-startup-image" href="/icons/splash-2048x2732.png" media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2)">
 <style>
+.rvok{background:#0f2a1c;border:1px solid #1f6f45;color:#7ee2a8;border-radius:10px;padding:8px 10px;font-size:13px}
+.rvfail{background:#2a1315;border:1px solid #7f2b31;color:#ff9aa2;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:6px}
+.rvrule{display:flex;flex-direction:column;gap:2px;background:#161b22;border:1px solid #2a2f3a;border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:13px}
+.rvrule b{color:#ffb86b}
+.rvrule span{color:#c9d1d9;line-height:1.7}
   @font-face{font-family:Cairo;src:url('/assets/fonts/Cairo-var.ttf') format('truetype');font-weight:200 900;font-display:swap}
   @font-face{font-family:Tajawal;src:url('/assets/fonts/Tajawal-Regular.ttf') format('truetype');font-weight:400}
   @font-face{font-family:Tajawal;src:url('/assets/fonts/Tajawal-Bold.ttf') format('truetype');font-weight:700 900}
@@ -348,6 +353,23 @@
   </section>
 
   <!-- ========== ٢) المراجعة ========== -->
+  <section id="tab-rules" class="hidden">
+    <div class="card">
+      <h2>قواعد القناة</h2>
+      <div class="hint" id="rulesmeta">…</div>
+      <div class="hint">ملف واحد معتمد: Gemini بياخده كقيود إلزامية في البرومبت، والكتابة اليدوية بتاخده في الطلب، وفحص ما قبل النشر بيمنع النشر لو قاعدة اتكسرت.</div>
+      <div class="row"><a class="ghost small" id="ruleslink" target="_blank" rel="noopener">افتح الملف الأصلي</a></div>
+    </div>
+    <div class="card">
+      <h2>اللي بيتفحص آليًا قبل النشر</h2>
+      <ul class="newlist" id="ruleschecks"></ul>
+    </div>
+    <div class="card">
+      <h2>نص القواعد</h2>
+      <pre id="rulestext" style="white-space:pre-wrap;word-break:break-word;background:#0d1117;border:1px solid #2a2f3a;border-radius:10px;padding:10px;margin:6px 0 0;font-family:inherit;font-size:13px;line-height:1.9;max-height:60vh;overflow:auto"></pre>
+    </div>
+  </section>
+
   <section id="tab-review" class="hidden">
     <div class="card">
       <h2>طابور النشر</h2>
@@ -419,6 +441,7 @@
 <nav class="tabs">
   <a href="#" data-tab="dashboard" class="active"><span class="ico"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10.5V19h11v-8.5"/><path d="M10.5 19v-4.5h3V19"/></svg></span>الرئيسية</a>
   <a href="#" data-tab="trends"><span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3c2.2 3 4.2 4.8 4.2 8a4.2 4.2 0 0 1-8.4 0c0-1.6.6-2.7 1.6-3.7.2 1.6.6 2.6 1.6 3.3.9-2.3.9-4.6 1-7.6z"/><path d="M8 18.5h8"/></svg></span>ترندات</a>
+  <a href="#" data-tab="rules"><span class="ico"><svg viewBox="0 0 24 24"><path d="M6 3.5h9l4 4V20.5H6z"/><path d="M15 3.5v4h4"/><path d="M9 12h7M9 15.5h7M9 8.5h2"/></svg></span>القواعد</a>
   <a href="#" data-tab="review"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></span>مراجعة</a>
   <a href="#" data-tab="groups"><span class="ico"><svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.2a3 3 0 0 1 0 5.4"/><path d="M17.6 19c0-2-.6-3.6-1.6-4.6"/></svg></span>جروبات</a>
   <a href="#" data-tab="page"><span class="ico"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><path d="M10 13h5"/><path d="M10 17h5"/></svg></span>صفحتي</a>
@@ -647,10 +670,11 @@ if(!localStorage.getItem('tt_ui')){
 /* ---------------- التابات ---------------- */
 function goTab(name){
   document.querySelectorAll('.tabs a').forEach(x=>x.classList.toggle('active', x.dataset.tab===name));
-  ['dashboard','trends','review','groups','page','log'].forEach(t => $('#tab-'+t).classList.toggle('hidden', t!==name));
+  ['dashboard','trends','rules','review','groups','page','log'].forEach(t => $('#tab-'+t).classList.toggle('hidden', t!==name));
   if(name==='dashboard') loadDashboard();
   if(name==='review'){ loadReview(); loadQueue(); loadArchive(); }
   if(name==='trends') loadRecentReviews();
+  if(name==='rules') loadRules();
   if(name==='groups') loadGroups();
   if(name==='log') loadLog();
   if(name==='page') loadAssets();
@@ -834,6 +858,9 @@ function renderReviewSheet(d){
     ${Object.keys(PLAT).map(p => `<label class="plat ${ready[p]?'':'off'}">
         <input type="checkbox" data-pubplat="${p}" ${ready[p]?'checked':''} ${ready[p]?'':'disabled'}>
         <span>${PLAT[p]}${ready[p] ? '' : ' — محتاج تسجيل حساب'}</span></label>`).join('')}
+    <div class="hint" style="margin-top:14px">قواعد النشر — فحص آلي قبل النشر</div>
+    <div id="rvrules">${rulesHtml(d.rules_check)}</div>
+    ${isVideo ? `<div class="row"><button class="ghost small" id="rvcardsok">${d.cards_ok ? '✓ الكروت اتراجعت' : 'الكروت اتراجعت — موافقة'}</button></div>` : ''}
     <div class="rvfoot">
       <button class="green" id="rvapprove">موافقة للنشر</button>
       <button class="red" id="rvreject">رفض</button>
@@ -888,9 +915,27 @@ function renderReviewSheet(d){
     msg('الكابشن اتحفظ ✓');
   });
 
+  const cardsBtn = $('#rvcardsok');
+  if(cardsBtn) cardsBtn.onclick = ev => busy(ev.currentTarget, async () => {
+    const r = await post('/api/review/cards-ok', {id: d.id, ok: true});
+    const box = $('#rvrules'); if(box) box.innerHTML = rulesHtml(r.rules_check);
+    cardsBtn.textContent = '✓ الكروت اتراجعت';
+    msg('اتسجل إن الكروت اتراجعت ✓');
+  });
+
   $('#rvapprove').onclick = ev => busy(ev.currentTarget, async () => {
     const platforms = [...card.querySelectorAll('[data-pubplat]')].filter(x => x.checked && !x.disabled).map(x => x.dataset.pubplat);
-    const res = await post('/api/review/approve', {id: d.id, platforms});
+    let res;
+    try{
+      res = await post('/api/review/approve', {id: d.id, platforms});
+    }catch(e){
+      msg(e.message || 'النشر موقوف');
+      try{
+        const dd = await api('/api/review/item?id=' + encodeURIComponent(d.id));
+        const box = $('#rvrules'); if(box) box.innerHTML = rulesHtml(dd.rules_check);
+      }catch(_){}
+      throw e;
+    }
     toast('اتوافق — دخل طابور النشر (' + (res.position || 1) + ')', {ok:true});
     closeReview();
     loadQueue(); loadState();
@@ -915,6 +960,9 @@ function openDraftReview(d){
     <div class="kv"><span>${d.channel === 'groups' ? 'بوست جروبات' : 'بوست صفحة'}</span>${rvPill('مستني موافقتك')}</div>
     <div class="hint" style="margin-top:10px">اقرأ النص وعدّله لو عايز — مفيش نشر قبل موافقتك.</div>
     <textarea id="rvdraft" style="min-height:230px">${d.text}</textarea>
+    <div class="hint" style="margin-top:14px">قواعد النشر — فحص آلي قبل النشر</div>
+    <div id="rvrules">${rulesHtml(d.rules_check)}</div>
+    ${isVideo ? `<div class="row"><button class="ghost small" id="rvcardsok">${d.cards_ok ? '✓ الكروت اتراجعت' : 'الكروت اتراجعت — موافقة'}</button></div>` : ''}
     <div class="rvfoot">
       <button class="green" id="rvapprove">موافقة للنشر</button>
       <button class="red" id="rvreject">إلغاء</button>
@@ -1200,6 +1248,29 @@ $('#custom').onclick = async () => {
   $('#custommsg').textContent = 'بدأ الإنتاج...';
   pollProgress([id]);
 };
+
+/* ---------------- القواعد ---------------- */
+async function loadRules(){
+  try{
+    const r = await api('/api/rules');
+    $('#rulesmeta').textContent = `${r.rules_count} قاعدة — آخر تحديث ${r.updated}`;
+    $('#ruleslink').href = r.source;
+    $('#ruleschecks').innerHTML = (r.checks || []).map(c => `<li>${c}</li>`).join('');
+    $('#rulestext').textContent = r.text || '';
+  }catch(e){ toast(e.message || 'مش قادر أقرا القواعد', {error:true}); }
+}
+
+function rulesHtml(chk){
+  if(!chk) return '<div class="hint">مفيش فحص لسه</div>';
+  const fails = chk.failures || [];
+  const ok = (chk.checks || []).filter(c => c.ok);
+  if(!fails.length){
+    return `<div class="rvok">✓ كل القواعد اللي بتتفحص آليًا عدّت (${ok.length} فحص)</div>`;
+  }
+  return `<div class="rvfail">✗ النشر موقوف — ${fails.length} قاعدة مش متحققة</div>` +
+    fails.map(f => `<div class="rvrule"><b>قاعدة ${f.rule} — ${f.title}</b><span>${f.why}</span></div>`).join('') +
+    (ok.length ? `<div class="hint" style="margin-top:6px">عدّى: ${ok.map(c=>c.title).join(' • ')}</div>` : '');
+}
 
 /* ---------------- مراجعة ---------------- */
 async function loadReview(){

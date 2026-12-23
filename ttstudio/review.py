@@ -10,7 +10,7 @@ import json
 import time
 from pathlib import Path
 
-from . import publish, scheduler, social, store
+from . import publish, rules as rules_mod, scheduler, social, store
 
 CARD_EXT = (".png", ".jpg", ".jpeg", ".webp")
 PLATFORM_LABELS = {"youtube": "يوتيوب", "facebook": "فيسبوك", "tiktok": "تيك توك"}
@@ -75,12 +75,24 @@ def detail(projects: Path, pid: str, cfg: dict) -> dict:
         "platforms_ready": {"youtube": publish.youtube_ready(cfg),
                             "facebook": publish.facebook_ready(cfg),
                             "tiktok": publish.tiktok_ready(cfg)},
+        "cards_ok": store.cards_ok(pid),
+        "rules_check": rules_mod.check(pd, cards_ok=store.cards_ok(pid)),
     }
 
 
 def approve(projects: Path, pid: str, platforms: list[str] | None) -> dict:
-    """موافقة واحدة: تحدّث حالة المراجعة وتضيف العنصر لطابور النشر."""
+    """موافقة واحدة: تحدّث حالة المراجعة وتضيف العنصر لطابور النشر.
+
+    قبل أي موافقة بيتمشي فحص القواعد؛ أي قاعدة فاشلة بتمنع النشر وترجّع
+    رقم القاعدة وسببها بالعربي بدل رسالة عامة.
+    """
     pd = projects / pid
+    chk = rules_mod.check(pd, platforms, cards_ok=store.cards_ok(pid))
+    if not chk["ok"]:
+        store.notify(f"النشر موقوف — {rules_mod.summary(chk['failures'])}", "warn")
+        return {"ok": False, "blocked": True, "rules_check": chk,
+                "error": "النشر موقوف — فيه قواعد مش متحققة",
+                "failures": chk["failures"]}
     man = _read(pd / "manifest.json")
     title = man.get("title") or pid
     store.set_review(pid, "تمت الموافقة")
@@ -143,6 +155,14 @@ def publish_item(item_id: str, projects: Path, cfg: dict) -> dict:
     item = next((x for x in store.queue_items() if x["id"] == item_id), None)
     if not item:
         return {"error": "العنصر مش موجود في طابور النشر"}
+    if item.get("kind") == "video" and item.get("project"):
+        chk = rules_mod.check(projects / item["project"], item.get("platforms"),
+                              cards_ok=store.cards_ok(item["project"]))
+        if not chk["ok"]:
+            store.queue_set(item_id, "موقوف — قواعد")
+            return {"ok": False, "blocked": True, "rules_check": chk,
+                    "error": "النشر موقوف — " + rules_mod.summary(chk["failures"]),
+                    "failures": chk["failures"]}
     store.queue_set(item_id, "بيتنشر")
     try:
         if item.get("kind") == "video" and item.get("project"):

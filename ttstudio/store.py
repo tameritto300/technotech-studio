@@ -30,7 +30,7 @@ DEFAULT_GROUPS = [
 
 def _blank() -> dict:
     return {"groups": DEFAULT_GROUPS, "log": [], "notes": [], "review": {}, "assets": [],
-            "posts": [], "queue": []}
+            "posts": [], "queue": [], "cards_ok": {}}
 
 
 def load() -> dict:
@@ -148,6 +148,20 @@ def review_of(project: str) -> dict:
 
 def review_all() -> dict:
     return load()["review"]
+
+
+def set_cards_ok(project: str, ok: bool = True) -> dict:
+    """الكروت اتراجعت واتوافق عليها (قاعدة 17) — شرط قبل النشر."""
+    with LOCK:
+        data = load()
+        data.setdefault("cards_ok", {})[project] = (
+            {"ok": True, "at": time.strftime("%Y-%m-%d %H:%M")} if ok else {"ok": False})
+        save(data)
+        return data["cards_ok"][project]
+
+
+def cards_ok(project: str) -> bool:
+    return bool((load().get("cards_ok") or {}).get(project, {}).get("ok"))
 
 
 # ------------------------------------------------------------------ طابور النشر

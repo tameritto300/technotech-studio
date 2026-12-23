@@ -11,6 +11,8 @@ import time
 import uuid
 from pathlib import Path
 
+from . import rules as rules_mod
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 FILE = DATA / "agent_requests.json"
@@ -58,6 +60,7 @@ def add(project_id: str, spec: dict, *, platform: str = "all", fmt: str = "long+
             "cards": cards or [],
             "note": note,
             "images": spec.get("images", []),
+            "rules": rules_mod.payload(),
         }
         items.append(item)
         _save(items)

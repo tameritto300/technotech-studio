@@ -25,7 +25,7 @@ from ttstudio import captions as captions_mod
 from ttstudio import cards as cards_mod
 from ttstudio import config as cfgmod
 from ttstudio import dash, gate
-from ttstudio import pipeline, publish, review as review_mod, scheduler, social, store, trends, vault
+from ttstudio import pipeline, publish, review as review_mod, rules as rules_mod, scheduler, social, store, trends, vault
 from ttstudio import script as script_mod
 from ttstudio import agentqueue
 from ttstudio import connect as connect_mod
@@ -502,6 +502,13 @@ class Handler(BaseHTTPRequestHandler):
             except FileNotFoundError:
                 return self._json({"error": "المشروع مش موجود", "detail": pid,
                                    "fix": "ارجع لتاب المراجعة واختار فيديو موجود"}, 404)
+        if p == "/api/rules":
+            return self._json({"source": rules_mod.SOURCE, "updated": rules_mod.UPDATED,
+                               "rules_count": rules_mod.rule_count(),
+                               "text": rules_mod.text(),
+                               "checks": ["المقاسات والمدة (19، 6)", "المناطق الآمنة والأشرطة (21، 19)",
+                                          "الكروت موجودة ومتراجعة (13، 17)", "أرقام لاتينية (12)",
+                                          "الهاشتاجات والـ CTA واللينكات (24)", "مفيش موسيقى (18)"]})
         if p == "/api/queue":
             return self._json(review_mod.queue_view(PROJECTS, cfgmod.load_config()))
         if p == "/api/settings":
@@ -754,7 +761,8 @@ class Handler(BaseHTTPRequestHandler):
             pid = payload.get("id")
             status = payload.get("status", "تمت الموافقة")
             if status == "تمت الموافقة":
-                return self._json(review_mod.approve(PROJECTS, pid, payload.get("platforms")))
+                res = review_mod.approve(PROJECTS, pid, payload.get("platforms"))
+                return self._json(res, 409 if res.get("blocked") else 200)
             if status == "مرفوض":
                 return self._json(review_mod.reject(PROJECTS, pid))
             res = store.set_review(pid, status)
@@ -768,8 +776,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(vault.pull(PROJECTS, payload.get("id"), bool(payload.get("force"))))
 
         if p == "/api/review/approve":
-            return self._json(review_mod.approve(PROJECTS, payload.get("id"),
-                                                 payload.get("platforms")))
+            res = review_mod.approve(PROJECTS, payload.get("id"), payload.get("platforms"))
+            return self._json(res, 409 if res.get("blocked") else 200)
+
+        if p == "/api/review/cards-ok":
+            pid = payload.get("id")
+            res = store.set_cards_ok(pid, bool(payload.get("ok", True)))
+            store.notify(f"الكروت اتراجعت: {pid}")
+            return self._json({"ok": True, "cards_ok": res,
+                               "rules_check": rules_mod.check(PROJECTS / pid,
+                                                              cards_ok=store.cards_ok(pid))})
 
         if p == "/api/review/reject":
             return self._json(review_mod.reject(PROJECTS, payload.get("id")))
@@ -789,6 +805,10 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/publish":
             pid = payload.get("id")
             platforms = payload.get("platforms", [])
+            chk = rules_mod.check(PROJECTS / pid, platforms, cards_ok=store.cards_ok(pid))
+            if not chk["ok"]:
+                return self._json({"error": "النشر موقوف — " + rules_mod.summary(chk["failures"]),
+                                   "blocked": True, "rules_check": chk}, 409)
             if store.review_of(pid)["status"] != "تمت الموافقة":
                 return self._json({"error": "الفيديو لسه ما اتراجعش — وافق عليه الأول من تبويب المراجعة"}, 403)
             q = store.queue_entry(pid)

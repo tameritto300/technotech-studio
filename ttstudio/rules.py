@@ -1,0 +1,286 @@
+"""قواعد القناة: ملف واحد معتمد + فحص آلي قبل النشر.
+
+المصدر الوحيد: rules/rulebook.md (نص ملف المستخدم «القواعد» زي ما هو).
+من هنا بياخد:
+  - Gemini نص القواعد كقيود صارمة في الـ system prompt.
+  - طلب الأجنت (وضع انستنكت) نفس القواعد في الـ payload.
+  - شاشة المراجعة فحص آلي للقواعد اللي تتنفّذ، وبيمنع النشر برسالة عربية
+    فيها رقم القاعدة اللي فشلت.
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RULES_FILE = ROOT / "rules" / "rulebook.md"
+SOURCE = "https://files.instinct.com/gt7zwz6qhlqx"
+UPDATED = "23 ديسمبر 2026"
+
+# مقاسات كل صيغة (قاعدة 19)
+SPECS = {
+    "long": (1920, 1080, "يوتيوب طويل"),
+    "short": (1080, 1920, "شورت / تيك توك / ريلز"),
+    "story": (1080, 1920, "ستوري"),
+}
+SHORT_MAX_SECONDS = 40      # قاعدة 6: الشورت 40 ثانية كحد أقصى
+LONG_MIN_SECONDS = 170      # قاعدة 6: الطويل 3–4 دقايق
+MIN_SECONDS = 10            # قاعدة 6: أي فيديو أقل من 10 ثواني مرفوض
+SAFE_VERTICAL = {"top": 160, "bottom": 420, "right": 170, "left": 80}   # قاعدة 21
+
+ARABIC_DIGITS = re.compile(r"[\u0660-\u0669\u06F0-\u06F9]")
+NUMBERING_AT_START = re.compile(r"^\s*(?:#?\s*)?[0-9\u0660-\u0669]+\s*[-–.):]\s")
+URL_RE = re.compile(r"https?://[^\s]+")
+HASHTAG_RE = re.compile(r"#[\w\u0600-\u06FF\u0750-\u077F]+")
+CTA_WORDS = ("اشترك", "اشتركوا", "تابع", "متابعة", "فعّل الجرس", "subscribe")
+CHANNEL_TAGS = ("#تكنو_تك", "#technotech", "#تكنوتك")
+
+PLATFORM_HOSTS = {
+    "youtube": ("youtube.com", "youtu.be"),
+    "tiktok": ("tiktok.com",),
+    "facebook": ("facebook.com", "fb.watch"),
+}
+
+
+# ------------------------------------------------------------------ الملف نفسه
+def text() -> str:
+    """نص ملف القواعد كامل (المرجع الوحيد)."""
+    try:
+        return RULES_FILE.read_text("utf-8")
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def rule_count() -> int:
+    """عدد القواعد المرقّمة في الملف."""
+    body = text()
+    nums = {int(m) for m in re.findall(r"^\s*(\d{1,2})\s*$", body, flags=re.M)}
+    return max(nums) if nums else 0
+
+
+def payload() -> dict:
+    """اللي بيتحط في طلب الأجنت: القواعد كاملة + المصدر."""
+    return {"source": SOURCE, "updated": UPDATED, "rules_count": rule_count(),
+            "text": text(),
+            "hard": ("القواعد دي إلزامية. أي سكربت أو كابشن أو كارت لازم يلتزم بيها، "
+                     "ولو حاجة منها مش قابلة للتنفيذ قول كده صريح بدل ما تتجاهلها.")}
+
+
+def prompt_block() -> str:
+    """بلوك القيود اللي بيدخل في system prompt بتاع الكاتب."""
+    return (
+        "\n\n=== قواعد القناة المعتمدة (ملزم تنفيذها حرفيًا) ===\n"
+        f"المصدر: {SOURCE} — آخر تحديث {UPDATED}. دي مش خلفية، دي شروط قبول: "
+        "أي مخرج بيخالف أي بند منها بيترفض قبل النشر.\n\n"
+        + text()
+        + "\n=== نهاية القواعد ===\n"
+    )
+
+
+# ------------------------------------------------------------------ الفحص الآلي
+def _fail(rule: str, code: str, title: str, why: str) -> dict:
+    return {"rule": rule, "code": code, "title": title, "why": why}
+
+
+def _probe(path: Path) -> dict:
+    """مقاس ومدة الفيديو من الملف نفسه (ffprobe) — مش من الـ manifest."""
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0",
+             "-show_entries", "stream=width,height:format=duration",
+             "-of", "json", str(path)],
+            capture_output=True, text=True, timeout=45)
+        import json as _json
+        data = _json.loads(out.stdout or "{}")
+        st = (data.get("streams") or [{}])[0]
+        dur = float((data.get("format") or {}).get("duration") or 0)
+        w, h = int(st.get("width") or 0), int(st.get("height") or 0)
+        if not w or not h:
+            return {}          # مش فيديو سليم — نرجع للـ manifest
+        return {"width": w, "height": h, "duration": round(dur, 2)}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def _black_bars(path: Path) -> bool:
+    """فيه أشرطة سودة على الأطراف؟ (قاعدة 19: الفريم يملأ الشاشة)"""
+    try:
+        import numpy as np
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as td:
+            frame = Path(td) / "f.png"
+            subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                            "-ss", "1", "-i", str(path), "-frames:v", "1", str(frame)],
+                           capture_output=True, timeout=60)
+            if not frame.exists():
+                return False
+            im = np.asarray(Image.open(frame).convert("L"), dtype=np.uint8)
+        h, w = im.shape
+        band = max(2, int(h * 0.02))
+        edge = np.concatenate([im[:band, :].ravel(), im[-band:, :].ravel(),
+                               im[:, :max(2, int(w * 0.02))].ravel(),
+                               im[:, -max(2, int(w * 0.02)):].ravel()])
+        return float((edge < 12).mean()) > 0.97
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _captions_text(man: dict) -> dict:
+    caps = man.get("captions") or {}
+    out = {}
+    for p, c in caps.items():
+        if not isinstance(c, dict):
+            continue
+        out[p] = "\n".join(str(c.get(k) or "") for k in ("title", "description", "caption")
+                           if c.get(k))
+    return out
+
+
+def check(project_dir: Path, platforms: list[str] | None = None,
+          cards_ok: bool = False) -> dict:
+    """فحص المشروع على القواعد اللي تتنفّذ آليًا.
+
+    بيرجّع {"ok": bool, "failures": [...], "checks": [...]، "source": ...}
+    كل فشل فيه رقم القاعدة وسبب عربي واضح.
+    """
+    pd = Path(project_dir)
+    failures: list[dict] = []
+    checks: list[dict] = []
+
+    import json as _json
+    try:
+        man = _json.loads((pd / "manifest.json").read_text("utf-8"))
+    except Exception:  # noqa: BLE001
+        man = {}
+    plats = platforms or ["youtube", "facebook", "tiktok"]
+
+    # ---- 19 + 6: المقاسات والمدة من الملف نفسه
+    for key, (w, h, label) in SPECS.items():
+        if key == "story":
+            continue
+        f = pd / "out" / f"{key}.mp4"
+        if not f.exists():
+            if key == "long" and (pd / "out" / "short.mp4").exists():
+                checks.append({"code": f"dims_{key}", "rule": "19", "ok": True,
+                               "title": "مقاس اللونج", "note": "مفيش لونج في المشروع"})
+            continue
+        meta = _probe(f) or (man.get(key) or {})
+        size = meta.get("size") if isinstance(meta.get("size"), (list, tuple)) else None
+        mw, mh = (meta.get("width") or (size[0] if size else 0),
+                  meta.get("height") or (size[1] if size else 0))
+        if (mw, mh) and (int(mw), int(mh)) != (w, h):
+            failures.append(_fail("19", f"dims_{key}", f"مقاس {label}",
+                                  f"{key}.mp4 مقاسه {mw}×{mh} والمطلوب {w}×{h} — "
+                                  f"كل صيغة بتترندر بمقاسها من الأصل، ممنوع المط أو القص"))
+        else:
+            checks.append({"code": f"dims_{key}", "rule": "19", "ok": True,
+                           "title": f"مقاس {label}", "note": f"{mw}×{mh}"})
+
+        dur = float(meta.get("duration") or 0)
+        if dur:
+            if key == "short" and dur > SHORT_MAX_SECONDS:
+                failures.append(_fail("6", "short_long", "مدة الشورت",
+                                      f"الشورت {dur} ثانية والمطلوب 40 ثانية كحد أقصى"))
+            elif key == "short" and dur < MIN_SECONDS:
+                failures.append(_fail("6", "short_short", "مدة الشورت",
+                                      f"الشورت {dur} ثانية — أي فيديو أقل من 10 ثواني مرفوض"))
+            elif key == "long" and dur < LONG_MIN_SECONDS:
+                failures.append(_fail("6", "long_short", "مدة اللونج",
+                                      f"اللونج {dur} ثانية والمطلوب 3–4 دقايق "
+                                      f"(أقل من {LONG_MIN_SECONDS} ثانية مرفوض)"))
+            else:
+                checks.append({"code": f"dur_{key}", "rule": "6", "ok": True,
+                               "title": f"مدة {label}", "note": f"{dur} ثانية"})
+
+        if _black_bars(f):
+            failures.append(_fail("19", f"bars_{key}", f"أشرطة سودة في {label}",
+                                  "الفريم فيه أشرطة سودة على الأطراف — لازم يملأ الشاشة "
+                                  "من غير أشرطة ومن غير بلور"))
+
+    # ---- 13 + 17: الكروت موجودة ومتراجعة
+    cards = man.get("cards") or {}
+    need = [("opening", "كارت البداية"), ("end", "كارت النهاية")]
+    missing = [label for k, label in need if not cards.get(k)]
+    if (pd / "out" / "long.mp4").exists() or (pd / "out" / "short.mp4").exists():
+        if missing:
+            failures.append(_fail("13", "cards_missing", "كروت ناقصة",
+                                  "مفيش " + " و".join(missing) + " — الكارت جزء إلزامي من الدفعة"))
+        elif not cards_ok:
+            failures.append(_fail("17", "cards_reviewed", "الكروت ما اتراجعتش",
+                                  "الكارت لازم يتعرض على المستخدم ويتوافق عليه قبل الرندر والنشر"))
+        else:
+            checks.append({"code": "cards_reviewed", "rule": "17", "ok": True,
+                           "title": "الكروت اتراجعت", "note": "متوافق عليها"})
+
+    # ---- 12: أرقام لاتينية
+    texts = {"العنوان": man.get("title") or ""}
+    texts.update({f"كابشن {p}": t for p, t in _captions_text(man).items()})
+    bad = {k: ARABIC_DIGITS.search(v).group(0) for k, v in texts.items()
+           if v and ARABIC_DIGITS.search(v)}
+    if bad:
+        k, d = next(iter(bad.items()))
+        failures.append(_fail("12", "arabic_digits", "أرقام عربية-هندية",
+                              f"في {k} رقم عربي-هندي «{d}» — الأرقام لازم لاتينية (35، 171)"))
+    else:
+        checks.append({"code": "arabic_digits", "rule": "12", "ok": True,
+                       "title": "أرقام لاتينية", "note": "مفيش أرقام عربية-هندية"})
+
+    # ---- 24 + 25: الكابشن والهاشتاجات والـ CTA واللينكات
+    caps = _captions_text(man)
+    for p in plats:
+        if p not in caps:
+            continue
+        body = caps[p]
+        tags = HASHTAG_RE.findall(body)
+        if len(tags) < 3 or not any(t.lower() in [c.lower() for c in CHANNEL_TAGS] for t in tags):
+            failures.append(_fail("24", f"tags_{p}", f"هاشتاجات {p}",
+                                  f"كابشن {p} فيه {len(tags)} هاشتاج — لازم هاشتاجات المنصة "
+                                  f"واسم القناة #تكنو_تك في كل كابشن"))
+        else:
+            checks.append({"code": f"tags_{p}", "rule": "24", "ok": True,
+                           "title": f"هاشتاجات {p}", "note": f"{len(tags)} هاشتاج"})
+
+        if NUMBERING_AT_START.match(body):
+            failures.append(_fail("24", f"numbering_{p}", f"ترقيم في {p}",
+                                  f"كابشن {p} بيبدأ برقم — ممنوع ترقيم المنشور على أي منصة"))
+
+        if not any(w in body for w in CTA_WORDS):
+            failures.append(_fail("24", f"cta_{p}", f"CTA في {p}",
+                                  f"كابشن {p} مفيهوش دعوة اشتراك/متابعة — "
+                                  f"كل كابشن لازم فيه CTA واضح"))
+
+        for url in URL_RE.findall(body):
+            host_ok = any(h in url for h in PLATFORM_HOSTS.get(p, ()))
+            line = next((ln for ln in body.splitlines() if url in ln), "")
+            if line.strip() != url.strip():
+                failures.append(_fail("24", f"link_line_{p}", f"لينك {p}",
+                                      f"اللينك في {p} ملزوق في سطر فيه كلام عربي — "
+                                      f"كل لينك في سطر لوحده مفصول بمسافة"))
+                break
+            if not host_ok:
+                failures.append(_fail("24", f"link_platform_{p}", f"لينك منصة تانية في {p}",
+                                      f"في كابشن {p} لينك مش بتاع نفس المنصة — "
+                                      f"الشورت بيودّي للفيديو الطويل على نفس المنصة بس"))
+                break
+
+    # ---- 18: مفيش موسيقى
+    rnd = man.get("render") or {}
+    music = rnd.get("music") or man.get("music") or (man.get("audio") or {}).get("music")
+    if music:
+        failures.append(_fail("18", "music", "موسيقى في الفيديو",
+                              "الفيديو فيه موسيقى — ممنوع موسيقى خالص، مؤثرات بس"))
+    else:
+        checks.append({"code": "music", "rule": "18", "ok": True,
+                       "title": "مفيش موسيقى", "note": "مؤثرات بس"})
+
+    return {"ok": not failures, "failures": failures, "checks": checks,
+            "source": SOURCE, "updated": UPDATED, "rules_count": rule_count()}
+
+
+def summary(failures: list[dict]) -> str:
+    """سطر عربي واحد يتعرض للمستخدم."""
+    if not failures:
+        return "كل القواعد اللي بتتفحص آليًا عدّت"
+    return " | ".join(f"قاعدة {f['rule']}: {f['why']}" for f in failures[:4])

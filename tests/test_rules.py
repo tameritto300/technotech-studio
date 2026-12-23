@@ -1,0 +1,145 @@
+"""فحص القواعد قبل النشر: كل قاعدة مكسورة لازم توقف النشر برقمها وسببها."""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from ttstudio import review as review_mod
+from ttstudio import rules, store
+
+
+def make_project(root: Path, **over) -> Path:
+    """مشروع سليم من ناحية القواعد اللي بتتفحص آليًا."""
+    pd = root / "p1"
+    (pd / "out").mkdir(parents=True)
+    (pd / "cards").mkdir()
+    for c in ("opening_long.png", "end_long.png", "thumbnail.jpg"):
+        (pd / "cards" / c).write_bytes(b"x")
+    cap = ("عنوان الفيديو\n\nاشترك في قناة تكنو تك وفعّل الجرس\n\n"
+           "#تكنو_تك #تقنية #موبايلات")
+    man = {
+        "title": "3 حيل في أندرويد توفر البطارية",
+        "long": {"duration": 200.0, "size": [1920, 1080]},
+        "short": {"duration": 38.0, "size": [1080, 1920]},
+        "cards": {"opening": "cards/opening_long.png", "end": "cards/end_long.png",
+                  "thumbnail": "cards/thumbnail.jpg"},
+        "captions": {"youtube": {"title": "3 حيل في أندرويد | تكنو تك", "description": cap},
+                     "tiktok": {"caption": cap}, "facebook": {"caption": cap}},
+        "render": {"fps": 25},
+    }
+    man.update(over)
+    (pd / "manifest.json").write_text(json.dumps(man, ensure_ascii=False), "utf-8")
+    (pd / "out" / "long.mp4").write_bytes(b"0")
+    (pd / "out" / "short.mp4").write_bytes(b"0")
+    return pd
+
+
+def rewrite_manifest(pd: Path, fn) -> None:
+    man = json.loads((pd / "manifest.json").read_text("utf-8"))
+    fn(man)
+    (pd / "manifest.json").write_text(json.dumps(man, ensure_ascii=False), "utf-8")
+
+
+class RulesSourceTest(unittest.TestCase):
+    def test_rules_file_is_the_source(self):
+        body = rules.text()
+        self.assertIn("قواعد قناة تكنو تك", body)
+        self.assertGreaterEqual(rules.rule_count(), 30)
+        self.assertIn("https://files.instinct.com/gt7zwz6qhlqx", body)
+        self.assertIn("قواعد القناة المعتمدة", rules.prompt_block())
+        self.assertEqual(rules.payload()["text"], body)
+
+
+class RulesCheckTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_clean_project_passes(self):
+        chk = rules.check(make_project(self.root), cards_ok=True)
+        self.assertTrue(chk["ok"], chk["failures"])
+
+    def test_arabic_digits_block(self):
+        pd = make_project(self.root)
+        rewrite_manifest(pd, lambda m: m.update(title="٣ حيل في أندرويد"))
+        chk = rules.check(pd, cards_ok=True)
+        f = next(f for f in chk["failures"] if f["code"] == "arabic_digits")
+        self.assertEqual(f["rule"], "12")
+        self.assertIn("٣", f["why"])
+
+    def test_short_too_long_blocks(self):
+        pd = make_project(self.root)
+        rewrite_manifest(pd, lambda m: m["short"].update(duration=63.0))
+        chk = rules.check(pd, cards_ok=True)
+        f = next(f for f in chk["failures"] if f["code"] == "short_long")
+        self.assertEqual(f["rule"], "6")
+        self.assertIn("40", f["why"])
+
+    def test_wrong_dimensions_block(self):
+        pd = make_project(self.root)
+        rewrite_manifest(pd, lambda m: m["short"].update(size=[1920, 1080]))
+        codes = {f["code"] for f in rules.check(pd, cards_ok=True)["failures"]}
+        self.assertIn("dims_short", codes)
+
+    def test_missing_hashtags_and_cta_block(self):
+        pd = make_project(self.root)
+        rewrite_manifest(pd, lambda m: m["captions"]["tiktok"].update(
+            caption="عنوان بس من غير هاشتاج ولا دعوة"))
+        codes = {f["code"] for f in rules.check(pd, cards_ok=True)["failures"]}
+        self.assertIn("tags_tiktok", codes)
+        self.assertIn("cta_tiktok", codes)
+
+    def test_music_blocks(self):
+        pd = make_project(self.root)
+        rewrite_manifest(pd, lambda m: m["render"].update(music="track.mp3"))
+        codes = {f["code"] for f in rules.check(pd, cards_ok=True)["failures"]}
+        self.assertIn("music", codes)
+
+    def test_cards_must_be_reviewed(self):
+        pd = make_project(self.root)
+        chk = rules.check(pd, cards_ok=False)
+        f = next(f for f in chk["failures"] if f["code"] == "cards_reviewed")
+        self.assertEqual(f["rule"], "17")
+
+
+class ApproveGateTest(unittest.TestCase):
+    """المنع الحقيقي: قاعدة مكسورة عمدًا = مفيش موافقة ولا طابور نشر."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self._old = (store.DATA, store.STATE_FILE)
+        store.DATA = self.root / "data"
+        store.STATE_FILE = self.root / "data" / "state.json"
+
+    def tearDown(self):
+        store.DATA, store.STATE_FILE = self._old
+        self.tmp.cleanup()
+
+    def test_approve_blocked_with_rule_number(self):
+        pd = make_project(self.root)
+        rewrite_manifest(pd, lambda m: m.update(title="١٠ حيل"))   # كسر قاعدة 12 عمدًا
+        res = review_mod.approve(self.root, "p1", ["youtube"])
+        self.assertFalse(res["ok"])
+        self.assertTrue(res["blocked"])
+        self.assertIn("12", {f["rule"] for f in res["failures"]})
+        self.assertIn("12", json.dumps(res["failures"], ensure_ascii=False))
+        self.assertNotEqual(store.review_of("p1")["status"], "تمت الموافقة")
+        self.assertEqual([i for i in store.queue_items() if i.get("project") == "p1"], [])
+
+    def test_approve_passes_after_fix(self):
+        pd = make_project(self.root)
+        store.set_cards_ok("p1")
+        res = review_mod.approve(self.root, "p1", ["youtube"])
+        self.assertTrue(res.get("ok"), res)
+        self.assertEqual(store.review_of("p1")["status"], "تمت الموافقة")
+        self.assertEqual(pd.name, "p1")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -7,6 +7,8 @@ import time
 
 import requests
 
+from . import rules as rules_mod
+
 GEMINI_FALLBACK_MODELS = ("gemini-flash-latest", "gemini-3.5-flash")
 GEMINI_RETRY_CODES = (429, 500, 502, 503, 504)
 
@@ -33,6 +35,11 @@ SYSTEM_PROMPT = """انت كاتب سكربتات عربي مصري لقناة �
 }"""
 
 
+def system_prompt() -> str:
+    """البرومبت النهائي: قواعد الكاتب + قواعد القناة المعتمدة كقيود إلزامية."""
+    return SYSTEM_PROMPT + rules_mod.prompt_block()
+
+
 def _is_gemini(llm: dict) -> bool:
     return "generativelanguage.googleapis.com" in (llm.get("base_url") or "")
 
@@ -51,9 +58,9 @@ def _llm_gemini(payload: dict, llm: dict) -> dict:
     if model.startswith("models/"):
         model = model[len("models/"):]
     body = {
-        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "systemInstruction": {"parts": [{"text": system_prompt()}]},
         "contents": [{"role": "user",
-                      "parts": [{"text": json.dumps(payload, ensure_ascii=False)}]}],
+                      "parts": [{"text": json.dumps(_with_rules(payload), ensure_ascii=False)}]}],
         "generationConfig": {"temperature": 0.7, "responseMimeType": "application/json"},
     }
     models = [model] + [m for m in GEMINI_FALLBACK_MODELS if m != model]
@@ -82,6 +89,14 @@ def _gemini_once(base: str, model: str, llm: dict, body: dict) -> dict:
     return _parse_json("".join(p.get("text", "") for p in parts))
 
 
+def _with_rules(payload: dict) -> dict:
+    """الطلب + إشارة للقواعد. النص الكامل في الـ system prompt (قيود إلزامية)."""
+    out = dict(payload)
+    out["rules"] = {"source": rules_mod.SOURCE, "rules_count": rules_mod.rule_count(),
+                    "binding": "القواعد المعتمدة في تعليمات النظام إلزامية — أي بند مخالف يترفض قبل النشر"}
+    return out
+
+
 def _llm(payload: dict, cfg: dict) -> dict | None:
     llm = cfg["llm"]
     if not llm.get("enabled") or not llm.get("api_key"):
@@ -92,8 +107,8 @@ def _llm(payload: dict, cfg: dict) -> dict | None:
         body = {
             "model": llm["model"],
             "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+                {"role": "system", "content": system_prompt()},
+                {"role": "user", "content": json.dumps(_with_rules(payload), ensure_ascii=False)},
             ],
             "temperature": 0.7,
             "response_format": {"type": "json_object"},
