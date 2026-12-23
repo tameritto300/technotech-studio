@@ -29,27 +29,57 @@ SYSTEM_PROMPT = """انت كاتب سكربتات عربي مصري لقناة �
 }"""
 
 
+def _is_gemini(llm: dict) -> bool:
+    return "generativelanguage.googleapis.com" in (llm.get("base_url") or "")
+
+
+def _parse_json(txt: str) -> dict:
+    txt = re.sub(r"^```(?:json)?|```$", "", (txt or "").strip(), flags=re.M).strip()
+    return json.loads(txt)
+
+
+def _llm_gemini(payload: dict, llm: dict) -> dict:
+    """نداء Gemini الأصلي (generateContent) برد JSON."""
+    base = (llm.get("base_url") or "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
+    if base.endswith("/openai"):
+        base = base[: -len("/openai")]
+    model = (llm.get("model") or "gemini-3.5-flash-lite").strip()
+    if model.startswith("models/"):
+        model = model[len("models/"):]
+    body = {
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": [{"role": "user",
+                      "parts": [{"text": json.dumps(payload, ensure_ascii=False)}]}],
+        "generationConfig": {"temperature": 0.7, "responseMimeType": "application/json"},
+    }
+    r = requests.post(f"{base}/models/{model}:generateContent",
+                      headers={"x-goog-api-key": llm["api_key"]}, json=body, timeout=120)
+    r.raise_for_status()
+    parts = (r.json()["candidates"][0]["content"].get("parts") or [])
+    return _parse_json("".join(p.get("text", "") for p in parts))
+
+
 def _llm(payload: dict, cfg: dict) -> dict | None:
     llm = cfg["llm"]
     if not llm.get("enabled") or not llm.get("api_key"):
         return None
-    body = {
-        "model": llm["model"],
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-        ],
-        "temperature": 0.7,
-        "response_format": {"type": "json_object"},
-    }
     try:
+        if _is_gemini(llm):
+            return _llm_gemini(payload, llm)
+        body = {
+            "model": llm["model"],
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+            ],
+            "temperature": 0.7,
+            "response_format": {"type": "json_object"},
+        }
         r = requests.post(f"{llm['base_url'].rstrip('/')}/chat/completions",
                           headers={"Authorization": f"Bearer {llm['api_key']}"},
                           json=body, timeout=120)
         r.raise_for_status()
-        txt = r.json()["choices"][0]["message"]["content"]
-        txt = re.sub(r"^```(?:json)?|```$", "", txt.strip(), flags=re.M).strip()
-        return json.loads(txt)
+        return _parse_json(r.json()["choices"][0]["message"]["content"])
     except Exception as exc:  # noqa: BLE001
         print(f"[script] LLM فشل: {exc}")
         return None
