@@ -1,0 +1,74 @@
+{
+  "channel": {
+    "name": "تكنو تك",
+    "tagline": "أحدث أخبار التقنية",
+    "youtube": "@mobitechphon",
+    "tiktok": "@technotech.eg",
+    "facebook": "technotech.eg"
+  },
+  "voice": {
+    "provider": "gemini",
+    "name": "Fenrir",
+    "rate": "+0%",
+    "volume": "+0%"
+  },
+  "llm": {
+    "enabled": true,
+    "base_url": "https://generativelanguage.googleapis.com/v1beta",
+    "api_key": "enc:v1:gAAAAABrLDA5hVDVIsY21AZLkrLdKCckELYa-nmgKxbXH6arXAYc9yV-4dZXk-RjYmmjgYg4So3zgku8HrX21COT5RUzmTwKn8KruE5dHaUn3j21MSis6YyWGZAwfhvyfEThNEY4J_mZh0aLZYJ6nR7QP6l0MgbyZg==",
+    "model": "gemini-3.5-flash-lite",
+    "mode": "gemini"
+  },
+  "search": {
+    "provider": "google_news_rss",
+    "api_key": ""
+  },
+  "render": {
+    "fps": 25,
+    "long_size": [
+      1920,
+      1080
+    ],
+    "short_size": [
+      1080,
+      1920
+    ],
+    "pad_seconds": 0.35,
+    "kenburns_zoom": 0.1,
+    "whoosh_volume": 0.35
+  },
+  "publish": {
+    "youtube": {
+      "client_id": "",
+      "client_secret": "",
+      "refresh_token": "",
+      "privacy": "public",
+      "category_id": "28",
+      "made_for_kids": false
+    },
+    "tiktok": {
+      "access_token": "",
+      "privacy_level": "PUBLIC_TO_EVERYONE"
+    },
+    "facebook": {
+      "page_id": "",
+      "page_access_token": ""
+    }
+  },
+  "ui": {
+    "theme": "light",
+    "accent": "#22c55e",
+    "font": "Tajawal",
+    "size": "large"
+  },
+  "security": {
+    "pin_enabled": false,
+    "pin_hash": "",
+    "backup_daily": true,
+    "retry_attempts": 3
+  },
+  "paths": {
+    "photos": "assets/photos",
+    "logo": "assets/logo.png"
+  }
+}
