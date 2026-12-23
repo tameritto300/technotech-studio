@@ -520,9 +520,15 @@ class Handler(BaseHTTPRequestHandler):
                 restore_projects_from_archive()
             items = []
             for d in sorted(PROJECTS.iterdir(), reverse=True):
-                if not d.is_dir() or not (d / "manifest.json").exists():
+                if not d.is_dir() or not any((d / n).exists() for n in
+                                             ("manifest.json", "spec.json", "script.json", "captions.json")):
                     continue
-                man = json.loads((d / "manifest.json").read_text("utf-8"))
+                man = {}
+                if (d / "manifest.json").exists():
+                    try:
+                        man = json.loads((d / "manifest.json").read_text("utf-8"))
+                    except Exception:  # noqa: BLE001
+                        man = {}
                 items.append({"id": d.name, "title": man.get("title"), "long": man.get("long"),
                               "short": man.get("short"), "cards": man.get("cards"),
                               "review": store.review_of(d.name), "captions": man.get("captions")})
