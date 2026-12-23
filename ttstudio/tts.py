@@ -83,6 +83,27 @@ def _diac_batch(chunk: list[str], base: str, key: str) -> list[str]:
     return []
 
 
+def _synthesize_grouped(items: list[tuple[str, Path]], diacs: list[str], cfg: dict,
+                        group: int) -> list[Path]:
+    """توليد قسم كامل في طلب واحد ثم تقطيعه — يقلّل عدد الطلبات جدًا (كوتا)."""
+    results: list[Path] = []
+    for i in range(0, len(items), group):
+        chunk_d = diacs[i:i + group]
+        chunk_paths = [Path(p) for _, p in items[i:i + group]]
+        joined = " … ".join(chunk_d)
+        big = chunk_paths[0].with_name(chunk_paths[0].stem + "_sec.mp3")
+        _gemini_one(joined, big, cfg)
+        weights = [max(1, len(d)) for d in chunk_d]
+        parts = split_on_silence(big, len(chunk_paths), weights)
+        if len(parts) != len(chunk_paths):
+            raise VoiceFailed(f"تقطيع القسم طلع {len(parts)} مقطع بدل {len(chunk_paths)}")
+        for part, dest in zip(parts, chunk_paths):
+            part.replace(dest)
+        big.unlink(missing_ok=True)
+        results.extend(chunk_paths)
+    return results
+
+
 def diacritize_many(texts: list[str], cfg: dict, batch: int = 20) -> list[str]:
     """تشكيل دفعات: نداء واحد لكل ٢٠ مقطع، وبيرجع نفس عدد النصوص بالترتيب."""
     import json
@@ -142,6 +163,61 @@ def diacritize_many(texts: list[str], cfg: dict, batch: int = 20) -> list[str]:
         except Exception:  # noqa: BLE001
             pass
     return out
+
+
+def _silences(path: Path, noise: str = "-35dB", dur: float = 0.18) -> list[tuple[float, float]]:
+    """يرجّع فترات الصمت (بداية، نهاية) في ملف صوتي."""
+    import re as _re
+
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(path),
+                          "-af", f"silencedetect=n={noise}:d={dur}", "-f", "null", "-"],
+                         capture_output=True, text=True).stderr
+    starts = [float(x) for x in _re.findall(r"silence_start: ([0-9.]+)", out)]
+    ends = [float(x) for x in _re.findall(r"silence_end: ([0-9.]+)", out)]
+    return list(zip(starts, ends[:len(starts)]))
+
+
+def split_on_silence(audio: Path, count: int, weights: list[float] | None = None) -> list[Path]:
+    """يقسّم ملف واحد لعدد مقاطع عند أنسب نقاط صمت (أو بنسبة النص لو الصمت قليل)."""
+    total = probe_duration(audio)
+    sil = _silences(audio)
+    cuts: list[float] = []
+    if len(sil) >= count - 1:
+        # نختار أقرب صمت لكل حد متوقع حسب نسبة عدد الحروف
+        weights = weights or [1.0] * count
+        acc, targets = 0.0, []
+        ssum = sum(weights)
+        for w in weights[:-1]:
+            acc += w
+            targets.append(total * acc / ssum)
+        pool = sorted(((s + e) / 2, s, e) for s, e in sil)
+        for t in targets:
+            if not pool:
+                cuts.append(t)
+                continue
+            best = min(pool, key=lambda c: abs(c[0] - t))
+            pool.remove(best)
+            cuts.append(best[0])
+    else:
+        weights = weights or [1.0] * count
+        acc, ssum = 0.0, sum(weights)
+        for w in weights[:-1]:
+            acc += w
+            cuts.append(total * acc / ssum)
+    cuts = sorted(c for c in cuts if 0.2 < c < total - 0.2)
+    parts, start = [], 0.0
+    for c in cuts:
+        parts.append((start, max(0.25, c - start)))
+        start = c
+    parts.append((start, max(0.25, total - start)))
+    out_paths = []
+    for i, (st, dur) in enumerate(parts):
+        dst = audio.with_name(f"{audio.stem}_p{i:02d}.mp3")
+        subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                        "-ss", f"{st:.3f}", "-t", f"{dur:.3f}", "-i", str(audio),
+                        "-codec:a", "libmp3lame", "-b:a", "96k", str(dst)], check=True)
+        out_paths.append(dst)
+    return out_paths
 
 
 def _gemini_one(text: str, out: Path, cfg: dict) -> None:
@@ -242,11 +318,14 @@ def synthesize_many(items: list[tuple[str, Path]], cfg: dict) -> list[Path]:
         return [p for _, p in items]
 
     if provider == "gemini":
-        # تشكيل إلزامي على دفعات (أسرع) وبعدين توليد متوازي، ومن غير أي رجوع صامت
-        from concurrent.futures import ThreadPoolExecutor
-
         texts = [t for t, _ in items]
         diacs = diacritize_many(texts, cfg)
+        group = int((cfg.get("voice") or {}).get("group_size") or 0)
+        if group > 1 and len(items) > group:
+            # توليد بأقسام: طلب واحد لكل مجموعة، وبعدها تقطيع على الصمت
+            return _synthesize_grouped(items, diacs, cfg, group)
+        from concurrent.futures import ThreadPoolExecutor
+
         jobs = [(d, Path(p)) for d, (_, p) in zip(diacs, items)]
         with ThreadPoolExecutor(max_workers=CONCURRENCY) as pool:
             list(pool.map(lambda j: _gemini_one(j[0], j[1], cfg), jobs))

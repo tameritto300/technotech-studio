@@ -10,12 +10,13 @@
     "provider": "gemini",
     "name": "Fenrir",
     "rate": "+0%",
-    "volume": "+0%"
+    "volume": "+0%",
+    "group_size": 26
   },
   "llm": {
     "enabled": true,
     "base_url": "https://generativelanguage.googleapis.com/v1beta",
-    "api_key": "enc:v1:gAAAAABrLDUMHv1SgGDPGw5QRR6vQc5Rbq7jLM7RqBtubVabGPVtiPgxofpnorPm0OOxWPrx0wzvyr0zGT1kqGYjnJb3pcVW9c0z-W2luTS3C4BUdDL80M1_Inz5WMhoB_eUmy3ojWS_f4M1I1wwJMdXy2d9hhQ1EQ==",
+    "api_key": "enc:v1:gAAAAABrLD5ifLr15SOfpdi0jej9kyXVUbHO9br-lsnPHlrSCvM3MWcz2MHf4JzAuDLNKoFcx5MgRrSrfh0mdfr_tXOtAn3fVCLny3EbsaHqwpp07MlzYRXULPWmEH-FK7HHvX9U5bpnR8_GXPvXZi5hhj7LrzsJ3w==",
     "model": "gemini-3.5-flash-lite",
     "mode": "gemini"
   },
