@@ -117,6 +117,9 @@ def load_config() -> dict:
         node = cfg
         for key in path[:-1]:
             node = node[key]
+        # القيمة اللي اتكتبت في الإعدادات من الواجهة تتقدّم على متغير البيئة
+        if str(node.get(path[-1]) or "").strip():
+            continue
         node[path[-1]] = val
     if cfg["llm"].get("api_key"):
         cfg["llm"]["enabled"] = True
