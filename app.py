@@ -1261,6 +1261,11 @@ class Handler(BaseHTTPRequestHandler):
                         if k in cfg[section] and v:
                             cfg[section][k] = v
             cfgmod.save_config(cfg)
+            try:
+                from ttstudio import tokenstore
+                tokenstore.save(cfg)
+            except Exception:  # noqa: BLE001
+                pass
             return self._json({"saved": True})
 
         if p == "/api/notes/read":
@@ -1304,11 +1309,16 @@ def main():
     threading.Thread(target=restore_projects_from_archive, daemon=True,
                      name="restore-archive").start()
     try:
-        from ttstudio import tiktok_oauth
-        if tiktok_oauth.restore(cfgmod.load_config()):
+        from ttstudio import tiktok_oauth, tokenstore
+        _cfg = cfgmod.load_config()
+        fixed = tokenstore.restore(_cfg)
+        if fixed:
+            print("[tokens] رجّعت من الأرشيف:", ", ".join(fixed))
+            _cfg = cfgmod.load_config()
+        if tiktok_oauth.restore(_cfg):
             print("[tiktok] رجّعت توكن تيك توك من الأرشيف")
     except Exception as exc:  # noqa: BLE001
-        print("[tiktok] تعذر استرجاع التوكن:", exc)
+        print("[tokens] تعذر استرجاع التوكنز:", exc)
     srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print(f"تكنو تك ستوديو شغال على http://0.0.0.0:{port}")
     for u in lan_urls(port):
