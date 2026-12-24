@@ -51,6 +51,11 @@ DEFAULTS = {
         },
         "tiktok": {
             "access_token": "",
+            "refresh_token": "",
+            "expires_at": 0,
+            "open_id": "",
+            "client_key": "",
+            "client_secret": "",
             "privacy_level": "PUBLIC_TO_EVERYONE",
         },
         "facebook": {
@@ -109,6 +114,9 @@ def load_config() -> dict:
         "TT_FB_PAGE_ID": ("publish", "facebook", "page_id"),
         "TT_FB_TOKEN": ("publish", "facebook", "page_access_token"),
         "TT_TIKTOK_TOKEN": ("publish", "tiktok", "access_token"),
+        "TT_TIKTOK_CLIENT_KEY": ("publish", "tiktok", "client_key"),
+        "TT_TIKTOK_CLIENT_SECRET": ("publish", "tiktok", "client_secret"),
+        "TT_TIKTOK_REFRESH": ("publish", "tiktok", "refresh_token"),
     }
     for env, path in env_map.items():
         val = os.environ.get(env)

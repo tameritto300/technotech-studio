@@ -97,15 +97,18 @@ def upload_facebook(video: Path, caption: str, cfg: dict) -> dict:
 
 # ------------------------------------------------------------------ تيك توك
 def tiktok_ready(cfg: dict) -> bool:
-    return bool(cfg["publish"]["tiktok"].get("access_token"))
+    from . import tiktok_oauth
+    token, _ = tiktok_oauth.ensure_token(cfg)
+    return bool(token)
 
 
 def upload_tiktok(video: Path, caption: str, cfg: dict) -> dict:
     """Content Posting API (direct upload). التطبيق لازم يكون متعاد تدقيقه من تيك توك."""
-    if not tiktok_ready(cfg):
-        return {"ok": False, "url": None, "error": "توكن تيك توك غير مسجل"}
+    from . import tiktok_oauth
     t = cfg["publish"]["tiktok"]
-    token = t["access_token"]
+    token, terr = tiktok_oauth.ensure_token(cfg)
+    if not token:
+        return {"ok": False, "url": None, "error": "تيك توك مش مربوط: " + (terr or "اربط الحساب")}
     size = os.path.getsize(video)
     try:
         init = requests.post(

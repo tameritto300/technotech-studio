@@ -23,6 +23,8 @@ SECRET_PATHS = [
     ("publish", "facebook", "page_access_token"),
     ("publish", "facebook", "user_access_token"),
     ("publish", "tiktok", "access_token"),
+    ("publish", "tiktok", "refresh_token"),
+    ("publish", "tiktok", "client_secret"),
 ]
 
 

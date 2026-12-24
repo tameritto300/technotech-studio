@@ -99,10 +99,11 @@ def check_youtube(cfg: dict) -> dict:
 
 
 def check_tiktok(cfg: dict) -> dict:
+    from . import tiktok_oauth
     tk = (cfg.get("publish") or {}).get("tiktok") or {}
-    token = (tk.get("access_token") or "").strip()
+    token, terr = tiktok_oauth.ensure_token(cfg)
     if not token:
-        return _res(error="مفيش access token لتيك توك (TT_TIKTOK_TOKEN)")
+        return _res(error="مفيش ربط لتيك توك — " + (terr or "اربط الحساب من زر «ربط تيك توك»"))
     try:
         r = requests.get(f"{TIKTOK}/user/info/", timeout=TIMEOUT,
                          params={"fields": "open_id,display_name,username,follower_count"},

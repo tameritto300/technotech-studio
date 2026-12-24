@@ -385,6 +385,38 @@ class Handler(BaseHTTPRequestHandler):
         self.do_GET()
 
     # ------------------------------------------------------------ GET
+    def _html(self, code: int, html_text: str) -> None:
+        body = html_text.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _tiktok_start(self) -> None:
+        from ttstudio import tiktok_oauth
+        host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or ""
+        cfg = cfgmod.load_config()
+        url = tiktok_oauth.authorize_url(cfg, host)
+        if not url:
+            return self._html(400, "<h3>مفيش client_key لتيك توك في الإعدادات</h3>")
+        self.send_response(302)
+        self.send_header("Location", url)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _tiktok_callback(self, qs: dict) -> None:
+        from ttstudio import tiktok_oauth
+        code = (qs.get("code") or [""])[0]
+        err = (qs.get("error") or [""])[0]
+        host = self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or ""
+        if err or not code:
+            return self._html(400, f"<h3>الربط ماتمش: {err or 'مفيش كود'}</h3>")
+        res = tiktok_oauth.exchange(cfgmod.load_config(), code, host)
+        if res.get("ok"):
+            return self._html(200, "<h3>تم ربط تيك توك ✓</h3><p>ارجع للتطبيق — التوكن بيتجدد لوحده.</p>")
+        return self._html(400, f"<h3>تيك توك رفض الربط</h3><pre>{res.get('error','')}</pre>")
+
     def _youtube_callback(self, qs: dict) -> None:
         """يرجّع كود جوجل بـ refresh token ويحفظه في الإعدادات."""
         import urllib.parse as _up
@@ -465,6 +497,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(connect_mod.check_all(cfg))
         if p == "/oauth/youtube/callback":
             return self._youtube_callback(parse_qs(u.query))
+        if p == "/tiktok/start":
+            return self._tiktok_start()
+        if p == "/tiktok/callback":
+            return self._tiktok_callback(parse_qs(u.query))
         if p == "/api/youtube/token":
             cfg = cfgmod.load_config()
             yt = (cfg.get("publish") or {}).get("youtube") or {}
@@ -1267,6 +1303,12 @@ def main():
     backups.start_worker(PROJECTS, cfgmod.load_config)
     threading.Thread(target=restore_projects_from_archive, daemon=True,
                      name="restore-archive").start()
+    try:
+        from ttstudio import tiktok_oauth
+        if tiktok_oauth.restore(cfgmod.load_config()):
+            print("[tiktok] رجّعت توكن تيك توك من الأرشيف")
+    except Exception as exc:  # noqa: BLE001
+        print("[tiktok] تعذر استرجاع التوكن:", exc)
     srv = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     print(f"تكنو تك ستوديو شغال على http://0.0.0.0:{port}")
     for u in lan_urls(port):

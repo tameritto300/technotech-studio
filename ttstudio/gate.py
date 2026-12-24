@@ -16,7 +16,7 @@ import time
 
 COOKIE = "tt_gate"
 COOKIE_DAYS = 30
-WHITELIST_PREFIX = ("/__gate", "/oauth/youtube/callback", "/favicon.ico", "/icons/", "/manifest.webmanifest", "/sw.js", "/offline.html")
+WHITELIST_PREFIX = ("/__gate", "/oauth/youtube/callback", "/tiktok/callback", "/tiktok/start", "/favicon.ico", "/icons/", "/manifest.webmanifest", "/sw.js", "/offline.html")
 
 _tries: dict[str, list[float]] = {}
 
