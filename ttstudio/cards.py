@@ -186,6 +186,7 @@ def opening_card(cfg: dict, title: str, kicker: str, size: tuple[int, int], seed
     LAST_META.update({"kind": "opening", "size": [w, h]})
     if vertical:
         person = _person_image(cfg, int(h * 0.58))
+        person = _bleed(person, {"left": 0.22, "right": 0.22, "top": 0.16})
         px = (w - person.width) // 2
         img.alpha_composite(person, (max(0, px), h - person.height))
         LAST_META["photo"] = [max(0, px), h - person.height, person.width, person.height]
@@ -334,23 +335,38 @@ def _person_crop(cfg: dict, target_w: int, target_h: int, x_focus: float = 0.5) 
     return _feather(im, "both", 0.13)
 
 
-def _bleed(im: Image.Image, right_frac: float = 0.26, bottom_frac: float = 0.16,
-           side: str = "right") -> Image.Image:
-    """يذوّب حافة اليمين والتحت بس — الصورة تخرج من حافة الكادر من غير خط قطع."""
+def _bleed(im: Image.Image, spans: dict | None = None) -> Image.Image:
+    """يذوّب الحواف المطلوبة بتدرّج ناعم (smoothstep) — مفيش خط قطع ولا هيرلاين."""
     from PIL import ImageFilter
+    spans = spans or {"left": 0.30, "bottom": 0.26}
     w, h = im.size
     mask = Image.new("L", (w, h), 255)
     d = ImageDraw.Draw(mask)
-    span = max(8, int(w * right_frac))
-    for i in range(span):
-        a = int(255 * (1 - i / span) ** 1.35)
-        x = (w - 1 - i) if side == "right" else i
-        d.line([(x, 0), (x, h)], fill=a)
-    span_v = max(8, int(h * bottom_frac))
-    for i in range(span_v):
-        a = int(255 * (1 - i / span_v) ** 1.5)
-        d.line([(0, h - 1 - i), (w, h - 1 - i)], fill=a)
-    mask = mask.filter(ImageFilter.GaussianBlur(max(4, w // 60)))
+
+    def ramp(n: int) -> list[int]:
+        out = []
+        for i in range(n):
+            t = i / max(1, n - 1)
+            out.append(int(255 * (t * t * (3 - 2 * t))))
+        return out
+
+    if "left" in spans:
+        n = max(6, int(w * spans["left"]))
+        for i, a in enumerate(ramp(n)):
+            d.line([(i, 0), (i, h)], fill=a)
+    if "right" in spans:
+        n = max(6, int(w * spans["right"]))
+        for i, a in enumerate(ramp(n)):
+            d.line([(w - 1 - i, 0), (w - 1 - i, h)], fill=a)
+    if "top" in spans:
+        n = max(6, int(h * spans["top"]))
+        for i, a in enumerate(ramp(n)):
+            d.line([(0, i), (w, i)], fill=a)
+    if "bottom" in spans:
+        n = max(6, int(h * spans["bottom"]))
+        for i, a in enumerate(ramp(n)):
+            d.line([(0, h - 1 - i), (w, h - 1 - i)], fill=a)
+    mask = mask.filter(ImageFilter.GaussianBlur(max(4, w // 55)))
     im = im.copy()
     im.putalpha(Image.composite(im.getchannel("A"), Image.new("L", (w, h), 0), mask))
     return im
@@ -390,17 +406,17 @@ def scene_card(cfg: dict, image_path: str | Path | None, size: tuple[int, int],
     pw, ph = int(w * 0.66), int(h * 0.50)
     person = _person_crop(cfg, pw, ph)
     if person is not None:
-        person = _bleed(person, 0.26, 0.20, side="left")
+        person = _bleed(person, {"left": 0.34, "bottom": 0.30})
         px, py = w - pw + int(w * 0.06), -int(h * 0.004)
         img.alpha_composite(person, (px, py))
         LAST_META["photo"] = [max(0, px + int(pw * 0.26)), py, int(pw * 0.74), ph]
 
     margin = int(w * 0.045)
-    right = int(w * 0.505)
-    text_w = int(w * 0.445)
+    right = int(w * 0.480)
+    text_w = int(w * 0.455)
     scratch = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
-    f, lines = T.fit(headline, T.DISPLAY, text_w, int(h * 0.34), int(h * 0.052),
-                     max_lines=4, draw=scratch)
+    f, lines = T.fit(headline, T.DISPLAY, text_w, int(h * 0.34), int(h * 0.046),
+                     max_lines=3, draw=scratch)
     block = T.text_block(lines, f, fill=(255, 255, 255, 255),
                          extrude=max(3, f.size // 22), extrude_color=(8, 8, 10),
                          glow=max(6, f.size // 11), glow_color=(0, 0, 0))
