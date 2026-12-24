@@ -99,7 +99,7 @@ def build_video(segments: list[dict], size: tuple[int, int], out_path: Path, wor
         i, dur, out, seg = job
         if out.exists() and out.stat().st_size > 20000:
             return out                     # استئناف: الكليب اتعمل قبل كده
-        part = out.with_suffix(".part")
+        part = out.with_name(out.stem + ".part.mp4")   # ffmpeg محتاج امتداد معروف
         scene_clip(seg["frame"], seg["audio"], dur, size, part, fps=fps, zoom=zoom, pad=pad)
         os.replace(part, out)              # ما يبقاش كليب ناقص لو العملية اتقطعت
         return out

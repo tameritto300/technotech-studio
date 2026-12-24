@@ -124,7 +124,7 @@ def verify_transcript(audio: Path, expected: str, cfg: dict) -> dict:
         body = {"contents": [{"role": "user", "parts": [
             {"text": "اكتب اللي بيتقال في التسجيل ده بالحرف بالعربي، من غير أي تعليق."},
             {"inlineData": {"mimeType": "audio/mp3", "data": base64.b64encode(raw).decode()}}]}]}
-        r = requests.post(f"{base}/models/gemini-2.5-flash:generateContent",
+        r = requests.post(f"{base}/models/gemini-flash-latest:generateContent",
                           headers={"x-goog-api-key": key}, json=body, timeout=180)
         if r.status_code != 200:
             return {"ok": None, "why": f"HTTP {r.status_code}"}
