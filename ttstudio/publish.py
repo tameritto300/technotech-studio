@@ -75,7 +75,18 @@ def upload_facebook(video: Path, caption: str, cfg: dict) -> dict:
             r = requests.post(f"https://graph-video.facebook.com/v21.0/{f['page_id']}/videos",
                               data={"description": caption, "access_token": f["page_access_token"]},
                               files={"source": (video.name, fh, "video/mp4")}, timeout=1800)
-        r.raise_for_status()
+        if r.status_code != 200:
+            # نسجّل رد ميتا بالحرف: الرسالة + الكود + السبب الفرعي
+            detail = ""
+            try:
+                ej = r.json()
+                err = (ej.get("error") or {})
+                detail = (f"HTTP {r.status_code} | code={err.get('code')} subcode={err.get('error_subcode')} "
+                          f"type={err.get('type')} | {err.get('message')} "
+                          f"| user_msg={err.get('error_user_msg')} | trace={err.get('fbtrace_id')}")
+            except Exception:  # noqa: BLE001
+                detail = f"HTTP {r.status_code} | {r.text[:600]}"
+            return {"ok": False, "url": None, "error": detail[:900]}
         data = r.json()
         vid = data.get("id")
         return {"ok": True, "url": f"https://www.facebook.com/{f['page_id']}/videos/{vid}",
