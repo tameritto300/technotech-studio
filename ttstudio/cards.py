@@ -190,7 +190,7 @@ def opening_card(cfg: dict, title: str, kicker: str, size: tuple[int, int], seed
         px = (w - person.width) // 2
         img.alpha_composite(person, (max(0, px), h - person.height))
         LAST_META["photo"] = [max(0, px), h - person.height, person.width, person.height]
-        lock = logo_lockup(cfg, int(h * 0.048))
+        lock = logo_lockup(cfg, int(h * 0.075))
         img.alpha_composite(lock, (int(w * 0.06), int(h * 0.030)))
         LAST_META["logo"] = [int(w * 0.06), int(h * 0.030), lock.width, lock.height]
 
@@ -290,7 +290,7 @@ def scene_frame(image_path: str | Path | None, size: tuple[int, int], cfg: dict,
         img = glow_background(w, h, seed)
     img = _vignette(img, 0.22)
 
-    lock = logo_lockup(cfg, int(h * 0.058))
+    lock = logo_lockup(cfg, int(h * 0.092))
     img.alpha_composite(lock, (int(w * 0.032), int(h * 0.030)))
 
     if headline:
@@ -398,7 +398,7 @@ def scene_card(cfg: dict, image_path: str | Path | None, size: tuple[int, int],
     LAST_META.clear()
     LAST_META.update({"kind": "scene", "size": [w, h]})
 
-    lock = logo_lockup(cfg, int(h * 0.050))
+    lock = logo_lockup(cfg, int(h * 0.082))
     lx, ly = int(w * 0.045), int(h * 0.026)
     img.alpha_composite(lock, (lx, ly))
     LAST_META["logo"] = [lx, ly, lock.width, lock.height]
@@ -459,7 +459,7 @@ def end_card_platform(cfg: dict, size: tuple[int, int], platform: str) -> Image.
     img.alpha_composite(scrim)
     d = ImageDraw.Draw(img)
 
-    lock = logo_lockup(cfg, int(h * 0.050))
+    lock = logo_lockup(cfg, int(h * 0.082))
     lx, ly = int(w * 0.045), int(h * 0.030)
     halo = Image.new("RGBA", (lock.width + 60, lock.height + 60), (0, 0, 0, 0))
     ImageDraw.Draw(halo).rounded_rectangle([0, 0, halo.width - 1, halo.height - 1], int(h * 0.02),

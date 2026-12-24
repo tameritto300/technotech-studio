@@ -1,0 +1,57 @@
+{
+  "topic": "أوبو A7 Ultra بهاتف ببطارية 12,000 مللي أمبير وزجاج مقاوم للسقوط (الصين، 24 ديسمبر 2026)",
+  "title": "بطارية 12 ألف مللي أمبير في موبايل",
+  "target_seconds": 40,
+  "points": [
+    "أوبو كشفت في الصين عن Oppo A7 Ultra يوم 24 ديسمبر 2026، وأول جهاز في سلسلة A بياخد علامة Ultra.",
+    "البطارية 12,000 مللي أمبير من نوع سيليكون-كربون، أكبر بطارية في تاريخ هواتف أوبو، ومصنّفة تدوم سبع سنين.",
+    "شحن سلكي 80 واط: خمس دقايق شحن تكفي 3 ساعات بث فيديو، وفيه شحن عكسي 27 واط لشحن أجهزة تانية.",
+    "معالج MediaTek Dimensity 7400 Max، ورامات لحد 12 جيجا، وتخزين لحد 512 جيجا.",
+    "شاشة 6.78 بوصة AMOLED بتردد 120 هرتز، وبصمة تحت الشاشة.",
+    "كاميرا خلفية 50 ميجابكسل بـ OIS ومعاها 2 ميجابكسل للعمق، وكاميرا سيلفي 50 ميجابكسل.",
+    "مقاومة ماء وغبار IP69K، وزجاج 0.58 مم مقاوم للسقوط، ودخل موسوعة جينيس بأعلى سقوط لهاتف من 29,820 متر.",
+    "السعر في الصين من 3,099 يوان (حوالي 460 دولار) للنسخة 6/256، لحد 3,999 يوان (حوالي 595 دولار) للنسخة 12/512.",
+    "الألوان: أبيض ثلجي، أحمر متوهج، ورمادي رملي، ومتوفر بخمس نسخ مختلفة من الذاكرة."
+  ],
+  "images": [
+    "/workspace/technotech-studio/projects/20261224-short-oppo-a7ultra/images/real/thiet-ke.jpg",
+    "/workspace/technotech-studio/projects/20261224-short-oppo-a7ultra/images/real/lung.jpg",
+    "/workspace/technotech-studio/projects/20261224-short-oppo-a7ultra/images/real/phu-kien.jpg",
+    "/workspace/technotech-studio/projects/20261224-short-oppo-a7ultra/images/real/man.jpg",
+    "/workspace/technotech-studio/projects/20261224-short-oppo-a7ultra/images/real/hop.jpg"
+  ],
+  "sources": [
+    "GSMArena — Oppo A7 Ultra goes official with a 12,000mAh battery (24 ديسمبر 2026): https://www.gsmarena.com/oppo_a7_ultra_goes_official_with_a_12000mah_battery-news-76051.php",
+    "العربية Business — أوبو تكشف عن A7 Ultra ببطارية 12 ألف مللي أمبير (24 ديسمبر 2026): https://www.alarabiya.net/technology/smart-phones/2026/12/24/",
+    "OPPO 官方 — A7 Ultra specs: https://www.oppo.com/cn/smartphones/series-a/a7-ultra/specs/"
+  ],
+  "reuse_script": true,
+  "device": true,
+  "photos": [
+    {
+      "file": "/workspace/technotech-studio/projects/20261224-short-oppo-a7ultra/images/real/thiet-ke.jpg",
+      "kind": "device",
+      "note": "thiet-ke.jpg"
+    },
+    {
+      "file": "/workspace/technotech-studio/projects/20261224-short-oppo-a7ultra/images/real/lung.jpg",
+      "kind": "device",
+      "note": "lung.jpg"
+    },
+    {
+      "file": "/workspace/technotech-studio/projects/20261224-short-oppo-a7ultra/images/real/phu-kien.jpg",
+      "kind": "accessory",
+      "note": "phu-kien.jpg"
+    },
+    {
+      "file": "/workspace/technotech-studio/projects/20261224-short-oppo-a7ultra/images/real/man.jpg",
+      "kind": "device",
+      "note": "man.jpg"
+    },
+    {
+      "file": "/workspace/technotech-studio/projects/20261224-short-oppo-a7ultra/images/real/hop.jpg",
+      "kind": "box",
+      "note": "hop.jpg"
+    }
+  ]
+}
