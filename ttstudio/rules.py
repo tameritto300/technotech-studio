@@ -324,6 +324,22 @@ def check(project_dir: Path, platforms: list[str] | None = None,
             checks.append({"code": f"links_{p}", "rule": "24", "ok": True,
                            "title": f"لينكات {p}", "note": "منصة واحدة بس"})
 
+        # قاعدة 38: لينك كامل بنص عادي (https) — ممنوع youtu.be والهاندل لوحده
+        short_links = re.findall(r"youtu\.be/\S+", body)
+        bare = [h for h in re.findall(r"(?<!https://)(?<!/)\b(?:www\.)?(?:youtube|tiktok|facebook)\.com/\S+", body)]
+        if short_links or bare:
+            parts = []
+            if short_links:
+                parts.append("لينك مختصر youtu.be: " + "، ".join(short_links))
+            if bare:
+                parts.append("لينك/هاندل من غير https: " + "، ".join(bare[:3]))
+            failures.append(_fail("38", "full_links", "اللينكات كاملة",
+                                  f"كابشن {p}: " + " | ".join(parts) +
+                                  " — القاعدة 38: ابعت اللينك كامل بنص عادي بيبدأ بـ https"))
+        else:
+            checks.append({"code": "full_links", "rule": "38", "ok": True,
+                           "title": "اللينكات كاملة", "note": f"{p}: https كامل"})
+
     # ---- 34/35/36: صورته على كل كارت، اللوجو فوق شمال، وكارت النهاية بصورته خلفية
     try:
         cm = _json.loads((pd / "frames" / "cards.json").read_text("utf-8"))

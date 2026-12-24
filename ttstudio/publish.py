@@ -55,7 +55,7 @@ def upload_youtube(video: Path, title: str, description: str, tags: list[str], c
                           params={"videoId": vid}, headers={"Authorization": f"Bearer {token}"},
                           files={"thumbnail": (thumbnail.name, open(thumbnail, "rb"), "image/jpeg")},
                           timeout=120)
-        return {"ok": True, "url": f"https://youtu.be/{vid}", "error": None, "id": vid}
+        return {"ok": True, "url": f"https://www.youtube.com/watch?v={vid}", "error": None, "id": vid}
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "url": None, "error": str(exc)[:400]}
 

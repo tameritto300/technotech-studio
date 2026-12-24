@@ -76,7 +76,7 @@ def build(script: dict, cfg: dict) -> dict:
     src_lines = [ln for ln in (_source_line(x) for x in script.get("sources", [])) if ln]
 
     # القاعدة ٢٤: لينك واحد بس، بتاع نفس المنصة، وفي سطر لوحده
-    yt_link = f"https://youtube.com/@{ch['youtube'].lstrip('@')}"
+    yt_link = f"https://www.youtube.com/@{ch['youtube'].lstrip('@')}"
     yt_desc = "\n".join([
         script["hook"], "", "في الفيديو:", *[f"• {p}" for p in points[:10]], "",
         cta_text, "", yt_link,
