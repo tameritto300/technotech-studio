@@ -93,7 +93,15 @@ def build_video(segments: list[dict], size: tuple[int, int], out_path: Path, wor
     jobs = []
     for i, seg in enumerate(segments):
         dur = max(1.2, seg["duration"] + pad)
-        jobs.append((i, dur, clips_dir / f"{out_path.stem}_{i:02d}.mp4", seg))
+        # بصمة للكليب: لو الكادر أو الصوت اتغيروا، الكليب القديم مايتعادش استخدامه
+        sig = ""
+        try:
+            sig = (f"{int(Path(seg['frame']).stat().st_mtime)}-"
+                   f"{int(Path(seg['audio']).stat().st_mtime)}")
+        except Exception:  # noqa: BLE001
+            sig = ""
+        tag = f"_{abs(hash(sig)) % 100000:05d}" if sig else ""
+        jobs.append((i, dur, clips_dir / f"{out_path.stem}_{i:02d}{tag}.mp4", seg))
 
     def _one(job):
         i, dur, out, seg = job

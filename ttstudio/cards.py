@@ -472,7 +472,7 @@ def end_card_platform(cfg: dict, size: tuple[int, int], platform: str) -> Image.
     d.polygon([(cx, cy - s2), (cx + s2, cy + s2 * 0.45), (cx - s2, cy + s2 * 0.45)], fill=(*CYAN, 240))
     d.rounded_rectangle([cx - s2, cy + s2 * 0.55, cx + s2, cy + s2 * 0.75], int(s2 * 0.12), fill=(*CYAN, 240))
 
-    main = "اشترك في قناتي"
+    main = "اشترك في قناتي" if platform == "youtube" else "تابعني"
     block, f, pad = _title_block(main, int(w * 0.62), int(h * 0.12), int(h * 0.068))
     _paste_right(img, block, (w + block.width - pad * 2) // 2 + pad, int(h * 0.445), pad)
     name = cfg["channel"]["name"]
