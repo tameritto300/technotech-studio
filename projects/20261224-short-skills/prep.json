@@ -1,0 +1,151 @@
+{
+  "script": {
+    "title": "مهارات AI مزيفة بتسرق كلمات مرورك",
+    "hook": "في حاجة بتنزّلها في جهازك وبتفتحله الباب من غير ما تحس.",
+    "scenes": [
+      {
+        "text": "في حاجة بتنزّلها في جهازك وبتفتحله الباب من غير ما تحس.",
+        "headline": "في حاجة بتنزّلها في جهازك وبتفتحله الباب م"
+      },
+      {
+        "text": "باحثين في JFrog لقوا أكتر من تمان آلاف مهارة مزيفة لوكلاء الذكاء الاصطناعي.",
+        "headline": "باحثين في JFrog لقوا أكتر من تمان آلاف مها"
+      },
+      {
+        "text": "المهارات دي معمولة عشان تبان مشهورة وتطلع فوق القائمة، فتثق فيها بسرعة.",
+        "headline": "المهارات دي معمولة عشان تبان مشهورة وتطلع "
+      },
+      {
+        "text": "الوكيل بيقرا اللي مكتوب في المهارة وينفّذه، وده اللي بيحوّلها لخطر حقيقي.",
+        "headline": "الوكيل بيقرا اللي مكتوب في المهارة وينفّذه"
+      },
+      {
+        "text": "شكلها حاجة عادية، وفي الحقيقة بتسرق بياناتك من المتصفح.",
+        "headline": "شكلها حاجة عادية، وفي الحقيقة بتسرق بيانات"
+      },
+      {
+        "text": "Vercel شالت تسع آلاف ومية مهارة خبيثة يوم اتنين وعشرين ديسمبر.",
+        "headline": "Vercel شالت تسع آلاف ومية مهارة خبيثة يوم "
+      },
+      {
+        "text": "لكن المهارة اللي اتشالت من القائمة مش بتتشال من جهازك لو إنت نزّلتها.",
+        "headline": "لكن المهارة اللي اتشالت من القائمة مش بتتش"
+      },
+      {
+        "text": "قبل ما تنزّل أي مهارة، شوف مين اللي ناشرها وشوف مصدرها الأول.",
+        "headline": "قبل ما تنزّل أي مهارة، شوف مين اللي ناشرها"
+      },
+      {
+        "text": "ولو دخلت واحدة: امسحها، واعزل جهاز ويندوز، وغيّر كلمات المرور واقفل الجلسات من جهاز نضيف.",
+        "headline": "ولو دخلت واحدة: امسحها، واعزل جهاز ويندوز،"
+      }
+    ],
+    "short_scenes": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "cta": "لو الفيديو فادك، اشترك في قناة تكنو تك وفعّل الجرس، وقولي رأيك في الكومنتات.",
+    "hashtags": [
+      "#تكنو_تك",
+      "#تقنية",
+      "#امان_المعلومات",
+      "#ذكاء_اصطناعي",
+      "#ويندوز"
+    ],
+    "sources": [
+      "JFrog Security Research — LeaderboardCoup (21 ديسمبر 2026): https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/",
+      "BleepingComputer — Vercel removes 9,100 malicious AI skills (22 ديسمبر 2026): https://www.bleepingcomputer.com/news/security/vercel-removes-9-100-malicious-ai-skills-stealing-windows-credentials/",
+      "عرب هاردوير — مهارات skills.sh المزيفة تسرق كلمات المرور: https://arabhardware.net/news/skills-sh-malicious-agent-skills"
+    ],
+    "topic": "مهارات مزيفة لوكلاء الذكاء الاصطناعي بتسرق بيانات المستخدمين"
+  },
+  "segments": [
+    {
+      "kind": "hook",
+      "audio": "/workspace/technotech-studio/projects/20261224-short-skills/audio/hook.mp3",
+      "duration": 2.901,
+      "headline": "مهارات AI مزيفة بتسرق كلمات مرورك",
+      "frame_long": "/workspace/technotech-studio/projects/20261224-short-skills/cards/opening_short.png",
+      "frame_short": "/workspace/technotech-studio/projects/20261224-short-skills/cards/opening_short.png"
+    },
+    {
+      "kind": "scene",
+      "audio": "/workspace/technotech-studio/projects/20261224-short-skills/audio/scene_01.mp3",
+      "duration": 4.417,
+      "headline": "باحثين في JFrog لقوا أكتر من تمان آلاف مها",
+      "frame_long": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_02.png",
+      "frame_short": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_02.png"
+    },
+    {
+      "kind": "scene",
+      "audio": "/workspace/technotech-studio/projects/20261224-short-skills/audio/scene_02.mp3",
+      "duration": 3.927,
+      "headline": "المهارات دي معمولة عشان تبان مشهورة وتطلع ",
+      "frame_long": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_03.png",
+      "frame_short": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_03.png"
+    },
+    {
+      "kind": "scene",
+      "audio": "/workspace/technotech-studio/projects/20261224-short-skills/audio/scene_03.mp3",
+      "duration": 3.615,
+      "headline": "الوكيل بيقرا اللي مكتوب في المهارة وينفّذه",
+      "frame_long": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_04.png",
+      "frame_short": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_04.png"
+    },
+    {
+      "kind": "scene",
+      "audio": "/workspace/technotech-studio/projects/20261224-short-skills/audio/scene_04.mp3",
+      "duration": 3.637,
+      "headline": "شكلها حاجة عادية، وفي الحقيقة بتسرق بيانات",
+      "frame_long": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_05.png",
+      "frame_short": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_05.png"
+    },
+    {
+      "kind": "scene",
+      "audio": "/workspace/technotech-studio/projects/20261224-short-skills/audio/scene_05.mp3",
+      "duration": 3.57,
+      "headline": "Vercel شالت تسع آلاف ومية مهارة خبيثة يوم ",
+      "frame_long": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_06.png",
+      "frame_short": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_06.png"
+    },
+    {
+      "kind": "scene",
+      "audio": "/workspace/technotech-studio/projects/20261224-short-skills/audio/scene_06.mp3",
+      "duration": 3.431,
+      "headline": "لكن المهارة اللي اتشالت من القائمة مش بتتش",
+      "frame_long": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_07.png",
+      "frame_short": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_07.png"
+    },
+    {
+      "kind": "scene",
+      "audio": "/workspace/technotech-studio/projects/20261224-short-skills/audio/scene_07.mp3",
+      "duration": 3.724,
+      "headline": "قبل ما تنزّل أي مهارة، شوف مين اللي ناشرها",
+      "frame_long": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_08.png",
+      "frame_short": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_08.png"
+    },
+    {
+      "kind": "scene",
+      "audio": "/workspace/technotech-studio/projects/20261224-short-skills/audio/scene_08.mp3",
+      "duration": 5.475,
+      "headline": "ولو دخلت واحدة: امسحها، واعزل جهاز ويندوز،",
+      "frame_long": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_09.png",
+      "frame_short": "/workspace/technotech-studio/projects/20261224-short-skills/frames/short_09.png"
+    },
+    {
+      "kind": "cta",
+      "audio": "/workspace/technotech-studio/projects/20261224-short-skills/audio/cta.mp3",
+      "duration": 4.148,
+      "headline": "اشترك في قناة تكنو تك",
+      "frame_long": "/workspace/technotech-studio/projects/20261224-short-skills/cards/end_short.png",
+      "frame_short": "/workspace/technotech-studio/projects/20261224-short-skills/cards/end_short.png"
+    }
+  ]
+}

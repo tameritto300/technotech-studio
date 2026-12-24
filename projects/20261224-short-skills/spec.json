@@ -1,0 +1,21 @@
+{
+  "topic": "مهارات مزيفة لوكلاء الذكاء الاصطناعي على skills.sh بتسرق كلمات المرور على ويندوز",
+  "title": "مهارات AI مزيفة بتسرق كلمات مرورك",
+  "target_seconds": 40,
+  "reuse_script": true,
+  "points": [
+    "باحثو JFrog لقوا أكتر من 8000 «مهارة» (skill) مزيفة لوكلاء الذكاء الاصطناعي على منصة skills.sh (21 ديسمبر 2026).",
+    "المهارات كانت منشورة من مواقع surge.sh مجانية، ومصنوعة عشان تبان مشهورة وتطلع فوق قائمة «Hot» قبل المهارات الحقيقية.",
+    "البداية كانت مهارة اسمها security-audit، والوكيل بيقرا ملف الماركداون وينفّذ اللي فيه.",
+    "المهارة بتخلي الوكيل يشغّل «سكربت تشخيص» شكله طبيعي، وهو في الحقيقة محمّل برمجية خبيثة.",
+    "المحمّل بينزّل برنامج اسمه dxgibudget.exe متخفي في شكل أداة رسوميات، وهو سارق معلومات (infostealer).",
+    "بيسرق: كلمات المرور المخزنة في المتصفح، كوكيز الجلسات، محافظ العملات الرقمية، الحافظة، ولقطات الشاشة، وجلسات ستيم وروبلكس.",
+    "Vercel (اللي بتملك skills.sh) شالت 9100 مهارة خبيثة يوم 22 ديسمبر، وقالت راجع مصدر أوامر التثبيت.",
+    "الهجوم مستمر: موجة جديدة من مستودعات GitHub جديدة ظهرت في قايمة Hot في ساعات."
+  ],
+  "sources": [
+    "JFrog Security Research — LeaderboardCoup (21 ديسمبر 2026): https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/",
+    "BleepingComputer — Vercel removes 9,100 malicious AI skills (22 ديسمبر 2026): https://www.bleepingcomputer.com/news/security/vercel-removes-9-100-malicious-ai-skills-stealing-windows-credentials/",
+    "عرب هاردوير — مهارات skills.sh المزيفة تسرق كلمات المرور: https://arabhardware.net/news/skills-sh-malicious-agent-skills"
+  ]
+}

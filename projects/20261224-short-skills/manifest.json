@@ -1,0 +1,75 @@
+{
+  "title": "مهارات AI مزيفة بتسرق كلمات مرورك",
+  "topic": "مهارات مزيفة لوكلاء الذكاء الاصطناعي على skills.sh بتسرق كلمات المرور على ويندوز",
+  "hook": "في حاجة بتنزّلها في جهازك وبتفتحله الباب من غير ما تحس.",
+  "long": null,
+  "short": {
+    "path": "projects/20261224-short-skills/out/short.mp4",
+    "duration": 39.91,
+    "size": [
+      1080,
+      1920
+    ],
+    "scenes": 10
+  },
+  "cards": {
+    "opening": "cards/opening_long.png",
+    "opening_short": "cards/opening_short.png",
+    "thumbnail": "cards/thumbnail.jpg",
+    "end": "cards/end_long.png"
+  },
+  "captions": {
+    "youtube": {
+      "title": "مهارات AI مزيفة بتسرق كلمات مرورك | تكنو تك",
+      "description": "في حاجة بتنزّلها في جهازك وبتفتحله الباب من غير ما تحس.\n\nفي الفيديو:\n• باحثين في JFrog لقوا أكتر من تمان آلاف مهارة مزيفة لوكلاء الذكاء الاصطناعي.\n• المهارات دي معمولة عشان تبان مشهورة وتطلع فوق القائمة، فتثق فيها بسرعة.\n• الوكيل بيقرا اللي مكتوب في المهارة وينفّذه، وده اللي بيحوّلها لخطر حقيقي.\n• شكلها حاجة عادية، وفي الحقيقة بتسرق بياناتك من المتصفح.\n• Vercel شالت تسع آلاف ومية مهارة خبيثة يوم اتنين وعشرين ديسمبر.\n• لكن المهارة اللي اتشالت من القائمة مش بتتشال من جهازك لو إنت نزّلتها.\n• قبل ما تنزّل أي مهارة، شوف مين اللي ناشرها وشوف مصدرها الأول.\n• ولو دخلت واحدة: امسحها، واعزل جهاز ويندوز، وغيّر كلمات المرور واقفل الجلسات من جهاز نضيف.\n\nلو الفيديو فادك، اشترك في قناة تكنو تك وفعّل الجرس، وقولي رأيك في الكومنتات.\n\nhttps://youtube.com/@mobitechphon\n\nالمصادر:\n- JFrog Security Research — LeaderboardCoup (21 ديسمبر 2026)\n- BleepingComputer — Vercel removes 9,100 malicious AI skills (22 ديسمبر 2026)\n- عرب هاردوير — مهارات skills.sh المزيفة تسرق كلمات المرور\n\n#تكنو_تك #تقنية #امان_المعلومات #ذكاء_اصطناعي #ويندوز",
+      "tags": [
+        "تكنو_تك",
+        "تقنية",
+        "امان_المعلومات",
+        "ذكاء_اصطناعي",
+        "ويندوز"
+      ],
+      "privacy": "public"
+    },
+    "tiktok": {
+      "caption": "مهارات AI مزيفة بتسرق كلمات مرورك\n\nلو الفيديو فادك، اشترك في قناة تكنو تك وفعّل الجرس، وقولي رأيك في الكومنتات. #تكنو_تك #تقنية #امان_المعلومات #ذكاء_اصطناعي #ويندوز"
+    },
+    "facebook": {
+      "caption": "في حاجة بتنزّلها في جهازك وبتفتحله الباب من غير ما تحس.\n\nلو الفيديو فادك، اشترك في قناة تكنو تك وفعّل الجرس، وقولي رأيك في الكومنتات.\n\nfacebook.com/technotech.eg\n\n#تكنو_تك #تقنية #امان_المعلومات #ذكاء_اصطناعي #ويندوز"
+    }
+  },
+  "sources": [
+    "JFrog Security Research — LeaderboardCoup (21 ديسمبر 2026): https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/",
+    "BleepingComputer — Vercel removes 9,100 malicious AI skills (22 ديسمبر 2026): https://www.bleepingcomputer.com/news/security/vercel-removes-9-100-malicious-ai-skills-stealing-windows-credentials/",
+    "عرب هاردوير — مهارات skills.sh المزيفة تسرق كلمات المرور: https://arabhardware.net/news/skills-sh-malicious-agent-skills"
+  ],
+  "tiktok": {
+    "path": "projects/20261224-short-skills/out/short_tiktok.mp4",
+    "duration": 39.91,
+    "size": [
+      1080,
+      1920
+    ],
+    "scenes": 10
+  },
+  "facebook": {
+    "path": "projects/20261224-short-skills/out/short_facebook.mp4",
+    "duration": 39.91,
+    "size": [
+      1080,
+      1920
+    ],
+    "scenes": 10
+  },
+  "end_cards": {
+    "youtube": [
+      "youtube.com/@mobitechphon"
+    ],
+    "tiktok": [
+      "tiktok.com/@technotech.eg"
+    ],
+    "facebook": [
+      "facebook.com/technotech.eg"
+    ]
+  }
+}

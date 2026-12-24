@@ -1,0 +1,25 @@
+{
+  "youtube": {
+    "ok": true,
+    "url": "https://youtube.com/shorts/DZqS68SE-nA",
+    "video_id": "DZqS68SE-nA",
+    "privacy": "public",
+    "published_at": "2026-12-24T10:19:51Z",
+    "verified": true,
+    "file": "out/short.mp4"
+  },
+  "tiktok": {
+    "ok": true,
+    "url": "https://www.tiktok.com/@technotech.eg/video/7722814113625246997",
+    "video_id": "7722814113625246997",
+    "privacy": "Only me — Content under review",
+    "verified_public": false,
+    "file": "out/short_tiktok.mp4"
+  },
+  "facebook": {
+    "ok": false,
+    "url": null,
+    "error": "محتاج توكن الـMeta من الڤولت أو مفتاح دخول التطبيق",
+    "file": "out/short_facebook.mp4"
+  }
+}
