@@ -49,6 +49,19 @@ PLATFORM_HOSTS = {
     "facebook": ("facebook.com", "fb.watch"),
 }
 
+# علامات بتدل على المنصة في أي نص أو كارت: لينكات + هاندلات
+PLATFORM_MARKERS = {
+    "youtube": ("youtube.com", "youtu.be", "@mobitechphon"),
+    "tiktok": ("tiktok.com", "@technotech.eg"),
+    "facebook": ("facebook.com", "fb.watch", "fb.me"),
+}
+
+
+def platform_mentions(text: str) -> set[str]:
+    """كل المنصات اللي ليها لينك أو هاندل في النص."""
+    t = (text or "").lower()
+    return {p for p, marks in PLATFORM_MARKERS.items() if any(m.lower() in t for m in marks)}
+
 
 # ------------------------------------------------------------------ الملف نفسه
 def text() -> str:
@@ -144,6 +157,15 @@ def _captions_text(man: dict) -> dict:
         out[p] = "\n".join(str(c.get(k) or "") for k in ("title", "description", "caption")
                            if c.get(k))
     return out
+
+
+def _overlap(a, b) -> bool:
+    """هل المستطيلين بيتلاصقوا؟ [x, y, w, h]"""
+    if not a or not b:
+        return False
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    return ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah
 
 
 def _explicit_parts(explicit) -> tuple[str, set[str]]:
@@ -278,19 +300,74 @@ def check(project_dir: Path, platforms: list[str] | None = None,
                                   f"كابشن {p} مفيهوش دعوة اشتراك/متابعة — "
                                   f"كل كابشن لازم فيه CTA واضح"))
 
+        # قاعدة 24: كل لينك في سطر لوحده، وبتاع نفس المنصة بس — في الكابشن وفي أي كارت
+        bad = []
         for url in URL_RE.findall(body):
             host_ok = any(h in url for h in PLATFORM_HOSTS.get(p, ()))
             line = next((ln for ln in body.splitlines() if url in ln), "")
             if line.strip() != url.strip():
-                failures.append(_fail("24", f"link_line_{p}", f"لينك {p}",
-                                      f"اللينك في {p} ملزوق في سطر فيه كلام عربي — "
-                                      f"كل لينك في سطر لوحده مفصول بمسافة"))
-                break
+                bad.append(f"لينك ملزوق في سطر فيه كلام عربي: {url}")
             if not host_ok:
-                failures.append(_fail("24", f"link_platform_{p}", f"لينك منصة تانية في {p}",
-                                      f"في كابشن {p} لينك مش بتاع نفس المنصة — "
-                                      f"الشورت بيودّي للفيديو الطويل على نفس المنصة بس"))
-                break
+                bad.append(f"لينك منصة تانية: {url}")
+        end_cards = (man.get("end_cards") or {})
+        screen = " ".join(str(x) for x in (end_cards.get(p) or []))
+        for label, txt in (("الكابشن", body), ("كارت النهاية", screen)):
+            others = platform_mentions(txt) - {p}
+            if others:
+                bad.append(f"{label} فيه لينك/هاندل منصة تانية ({'، '.join(sorted(others))})")
+        if bad:
+            failures.append(_fail("24", f"links_{p}", f"لينكات {p}",
+                                  f"في {p}: " + " | ".join(bad) +
+                                  " — القاعدة 24: لينك واحد بس بتاع نفس المنصة، وفي سطر لوحده، "
+                                  "ومن غير أي لينك أو هاندل لمنصة تانية على الشاشة"))
+        else:
+            checks.append({"code": f"links_{p}", "rule": "24", "ok": True,
+                           "title": f"لينكات {p}", "note": "منصة واحدة بس"})
+
+    # ---- 34/35/36: صورته على كل كارت، اللوجو فوق شمال، وكارت النهاية بصورته خلفية
+    try:
+        cm = _json.loads((pd / "frames" / "cards.json").read_text("utf-8"))
+    except Exception:  # noqa: BLE001
+        cm = {}
+    if not cm:
+        failures.append(_fail("34", "cards_meta", "بيانات الكروت",
+                              "مفيش frames/cards.json — مفيش إثبات إن الكروت فيها صورته واللوجو"))
+    else:
+        bad34, bad36, bad35 = [], [], []
+        for name, m in sorted(cm.items()):
+            W, H = (m.get("size") or [0, 0])[:2]
+            photo, logo, title = m.get("photo"), m.get("logo"), m.get("title")
+            if not photo:
+                bad34.append(f"{name}: مفيش صورته")
+            elif W and photo[2] * photo[3] < 0.15 * W * H:
+                bad34.append(f"{name}: صورته صغيرة")
+            if not logo:
+                bad36.append(f"{name}: مفيش لوجو")
+            else:
+                cx, cy = logo[0] + logo[2] / 2, logo[1] + logo[3] / 2
+                if not (W and cx < W * 0.35 and cy < H * 0.22):
+                    bad36.append(f"{name}: اللوجو مش فوق على الشمال")
+                if m.get("kind") == "scene" and _overlap(logo, photo):
+                    bad36.append(f"{name}: اللوجو على صورته")
+                if _overlap(logo, title):
+                    bad36.append(f"{name}: اللوجو على العنوان")
+            if m.get("kind") == "scene" and _overlap(title, photo):
+                bad34.append(f"{name}: العنوان فوق صورته")
+            if m.get("kind") == "end":
+                luma = m.get("text_band_luma")
+                if luma is None:
+                    bad35.append(f"{name}: مفيش قياس إضاءة ورا النص")
+                elif luma > 110:
+                    bad35.append(f"{name}: النص فوق صورته مش مقروء (إضاءة {luma})")
+        for rule, code, title, items in (
+                ("34", "photo_every_card", "صورته على كل كارت", bad34),
+                ("36", "logo_every_card", "اللوجو فوق شمال على كل كارت", bad36),
+                ("35", "end_card_photo", "كارت النهاية بصورته خلفية والنص مقروء", bad35)):
+            if items:
+                failures.append(_fail(rule, code, title, " | ".join(items)))
+            else:
+                checks.append({"code": code, "rule": rule, "ok": True, "title": title,
+                               "note": f"{len(cm)} كارت"})
 
     # ---- 18: مفيش موسيقى
     rnd = man.get("render") or {}

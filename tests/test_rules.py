@@ -33,6 +33,21 @@ def make_project(root: Path, **over) -> Path:
     (pd / "manifest.json").write_text(json.dumps(man, ensure_ascii=False), "utf-8")
     (pd / "out" / "long.mp4").write_bytes(b"0")
     (pd / "out" / "short.mp4").write_bytes(b"0")
+    # كروت سليمة: صورته كبيرة، اللوجو فوق شمال من غير تلاصق، وكارت النهاية نصّه مقروء
+    (pd / "frames").mkdir(exist_ok=True)
+    card_meta = {
+        "opening_short": {"kind": "opening", "size": [1080, 1920],
+                          "photo": [190, 800, 700, 1114], "logo": [65, 58, 120, 150],
+                          "title": [76, 262, 930, 300]},
+        "short_01": {"kind": "scene", "size": [1080, 1920],
+                     "photo": [520, 0, 620, 960], "logo": [48, 50, 130, 160],
+                     "title": [65, 336, 440, 380]},
+        "end_short_youtube": {"kind": "end", "size": [1080, 1920],
+                              "photo": [0, 0, 1080, 1651], "logo": [48, 57, 112, 151],
+                              "title": [108, 854, 864, 470], "text_band_luma": 41.0,
+                              "link_text": "youtube.com/@mobitechphon"},
+    }
+    (pd / "frames" / "cards.json").write_text(json.dumps(card_meta, ensure_ascii=False), "utf-8")
     return pd
 
 

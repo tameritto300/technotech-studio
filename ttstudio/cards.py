@@ -9,6 +9,8 @@ from PIL import Image, ImageDraw
 
 from . import text as T
 
+LAST_META: dict = {}
+
 YELLOW_TOP = (255, 228, 96)
 YELLOW_BOTTOM = (255, 152, 0)
 CYAN = (0, 226, 255)
@@ -180,17 +182,22 @@ def opening_card(cfg: dict, title: str, kicker: str, size: tuple[int, int], seed
     img = glow_background(w, h, seed)
     d = ImageDraw.Draw(img)
 
+    LAST_META.clear()
+    LAST_META.update({"kind": "opening", "size": [w, h]})
     if vertical:
         person = _person_image(cfg, int(h * 0.58))
         px = (w - person.width) // 2
         img.alpha_composite(person, (max(0, px), h - person.height))
+        LAST_META["photo"] = [max(0, px), h - person.height, person.width, person.height]
         lock = logo_lockup(cfg, int(h * 0.048))
         img.alpha_composite(lock, (int(w * 0.06), int(h * 0.030)))
+        LAST_META["logo"] = [int(w * 0.06), int(h * 0.030), lock.width, lock.height]
 
         margin = int(w * 0.07)
         block, f, pad = _title_block(title, w - margin * 2, int(h * 0.19), int(h * 0.068))
-        top = int(h * 0.10)
+        top = int(h * 0.150)
         _paste_right(img, block, w - margin, top, pad)
+        LAST_META["title"] = [w - margin - block.width, top, block.width, block.height]
         kf = T.bold(int(h * 0.021))
         T.draw_rtl(d, (w - margin, top - int(h * 0.032)), kicker, kf, (*CYAN, 240), anchor="ra")
     else:
@@ -303,4 +310,173 @@ def scene_frame(image_path: str | Path | None, size: tuple[int, int], cfg: dict,
             bd.line([(0, yy), (w, yy)], fill=(2, 4, 10, a))
         img.alpha_composite(band, (0, top - int(h * 0.025)))
         _paste_right(img, block, w - margin, top, pad)
+    return img.convert("RGB")
+
+
+# ---------------------------------------------------------------- كروت بصورته (طلب ٢٤ ديسمبر)
+def _person_crop(cfg: dict, target_w: int, target_h: int, x_focus: float = 0.5) -> Image.Image | None:
+    """صورة تامر مقصوصة من نصّها (الوش فوق) وحوافها مذوّبة — مفيش خط قطع مستقيم."""
+    photos = Path(cfg["paths"]["photos"])
+    src = None
+    for ext in ("jpg", "jpeg", "png", "webp"):
+        f = photos / f"me.{ext}"
+        if f.exists():
+            src = f
+            break
+    if src is None:
+        return None
+    im = Image.open(src).convert("RGBA")
+    scale = max(target_w / im.width, target_h / im.height)
+    im = im.resize((int(im.width * scale) + 1, int(im.height * scale) + 1), Image.LANCZOS)
+    left = int((im.width - target_w) * x_focus)
+    top = int((im.height - target_h) * 0.10)
+    im = im.crop((left, top, left + target_w, top + target_h))
+    return _feather(im, "both", 0.13)
+
+
+def _bleed(im: Image.Image, right_frac: float = 0.26, bottom_frac: float = 0.16,
+           side: str = "right") -> Image.Image:
+    """يذوّب حافة اليمين والتحت بس — الصورة تخرج من حافة الكادر من غير خط قطع."""
+    from PIL import ImageFilter
+    w, h = im.size
+    mask = Image.new("L", (w, h), 255)
+    d = ImageDraw.Draw(mask)
+    span = max(8, int(w * right_frac))
+    for i in range(span):
+        a = int(255 * (1 - i / span) ** 1.35)
+        x = (w - 1 - i) if side == "right" else i
+        d.line([(x, 0), (x, h)], fill=a)
+    span_v = max(8, int(h * bottom_frac))
+    for i in range(span_v):
+        a = int(255 * (1 - i / span_v) ** 1.5)
+        d.line([(0, h - 1 - i), (w, h - 1 - i)], fill=a)
+    mask = mask.filter(ImageFilter.GaussianBlur(max(4, w // 60)))
+    im = im.copy()
+    im.putalpha(Image.composite(im.getchannel("A"), Image.new("L", (w, h), 0), mask))
+    return im
+
+
+def _panel(img: Image.Image, box_w: int, max_h: int, radius: int) -> Image.Image:
+    """يحوّل الصورة لكادر مدوّر جاهز للزق."""
+    from PIL import ImageFilter
+    ratio = img.height / img.width
+    w = box_w
+    h = min(max_h, int(w * ratio))
+    im = img.resize((w, h), Image.LANCZOS).convert("RGBA")
+    im = rounded(im, radius)
+    shadow = Image.new("RGBA", (w + 60, h + 60), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).rounded_rectangle([30, 34, w + 30, h + 40], radius, fill=(0, 0, 0, 175))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(18))
+    out = Image.new("RGBA", (w + 60, h + 60), (0, 0, 0, 0))
+    out.alpha_composite(shadow)
+    out.alpha_composite(im, (30, 30))
+    return out
+
+
+def scene_card(cfg: dict, image_path: str | Path | None, size: tuple[int, int],
+               headline: str, seed: int = 0) -> Image.Image:
+    """كارت مشهد: لوجو القناة فوق شمال، صورته كبيرة يمين، العنوان على شماله، وصورة المحتوى تحت."""
+    w, h = size
+    img = glow_background(w, h, seed)
+    d = ImageDraw.Draw(img)
+    LAST_META.clear()
+    LAST_META.update({"kind": "scene", "size": [w, h]})
+
+    lock = logo_lockup(cfg, int(h * 0.050))
+    lx, ly = int(w * 0.045), int(h * 0.026)
+    img.alpha_composite(lock, (lx, ly))
+    LAST_META["logo"] = [lx, ly, lock.width, lock.height]
+
+    pw, ph = int(w * 0.66), int(h * 0.50)
+    person = _person_crop(cfg, pw, ph)
+    if person is not None:
+        person = _bleed(person, 0.26, 0.20, side="left")
+        px, py = w - pw + int(w * 0.06), -int(h * 0.004)
+        img.alpha_composite(person, (px, py))
+        LAST_META["photo"] = [max(0, px + int(pw * 0.26)), py, int(pw * 0.74), ph]
+
+    margin = int(w * 0.045)
+    right = int(w * 0.505)
+    text_w = int(w * 0.445)
+    scratch = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
+    f, lines = T.fit(headline, T.DISPLAY, text_w, int(h * 0.34), int(h * 0.052),
+                     max_lines=4, draw=scratch)
+    block = T.text_block(lines, f, fill=(255, 255, 255, 255),
+                         extrude=max(3, f.size // 22), extrude_color=(8, 8, 10),
+                         glow=max(6, f.size // 11), glow_color=(0, 0, 0))
+    pad = max(3, f.size // 22) + max(6, f.size // 11) + 6
+    top = int(h * 0.175)
+    _paste_right(img, block, right, top, pad)
+    LAST_META["title"] = [right - block.width, top, block.width, block.height]
+    bar_y = top + block.height + int(h * 0.022)
+    d.rounded_rectangle([right - int(w * 0.16), bar_y, right, bar_y + int(h * 0.010)],
+                        int(h * 0.005), fill=(*CYAN, 220))
+
+    if image_path and Path(image_path).exists():
+        p = _panel(Image.open(image_path), int(w * 0.92), int(h * 0.345), int(w * 0.028))
+        img.alpha_composite(p, ((w - p.width) // 2, int(h * 0.590) - 30))
+        LAST_META["content"] = [(w - p.width) // 2 + 30, int(h * 0.590), p.width - 60, p.height - 60]
+    return img.convert("RGB")
+
+
+def end_card_platform(cfg: dict, size: tuple[int, int], platform: str) -> Image.Image:
+    """كارت النهاية: صورته خلفية كاملة، اللوجو والاسم فوق شمال، واللينك بتاع منصة واحدة بس."""
+    w, h = size
+    img = glow_background(w, h, 11)
+    LAST_META.clear()
+    LAST_META.update({"kind": "end", "size": [w, h], "platform": platform})
+
+    person = _person_crop(cfg, w, h, x_focus=0.62)
+    if person is not None:
+        img.alpha_composite(person, (0, 0))
+        LAST_META["photo"] = [0, 0, w, int(h * 0.86)]
+
+    scrim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(scrim)
+    start_y = int(h * 0.30)
+    span = max(1, int(h * 0.24))
+    for y in range(start_y, h):
+        a = int(248 * min(1.0, (y - start_y) / span))
+        sd.line([(0, y), (w, y)], fill=(3, 5, 12, a))
+    for y in range(0, int(h * 0.16)):
+        sd.line([(0, y), (w, y)], fill=(3, 5, 12, int(190 * (1 - y / (h * 0.16)))))
+    img.alpha_composite(scrim)
+    d = ImageDraw.Draw(img)
+
+    lock = logo_lockup(cfg, int(h * 0.050))
+    lx, ly = int(w * 0.045), int(h * 0.030)
+    halo = Image.new("RGBA", (lock.width + 60, lock.height + 60), (0, 0, 0, 0))
+    ImageDraw.Draw(halo).rounded_rectangle([0, 0, halo.width - 1, halo.height - 1], int(h * 0.02),
+                                           fill=(4, 7, 16, 150))
+    img.alpha_composite(halo, (lx - 30, ly - 30))
+    img.alpha_composite(lock, (lx, ly))
+    LAST_META["logo"] = [lx, ly, lock.width, lock.height]
+
+    cx, cy, s2 = w // 2, int(h * 0.885), int(h * 0.026)
+    d.polygon([(cx, cy - s2), (cx + s2, cy + s2 * 0.45), (cx - s2, cy + s2 * 0.45)], fill=(*CYAN, 240))
+    d.rounded_rectangle([cx - s2, cy + s2 * 0.55, cx + s2, cy + s2 * 0.75], int(s2 * 0.12), fill=(*CYAN, 240))
+
+    main = "اشترك في قناتي"
+    block, f, pad = _title_block(main, int(w * 0.62), int(h * 0.12), int(h * 0.068))
+    _paste_right(img, block, (w + block.width - pad * 2) // 2 + pad, int(h * 0.445), pad)
+    name = cfg["channel"]["name"]
+    nb, nf2, npad = _title_block(name, int(w * 0.80), int(h * 0.20), int(h * 0.130))
+    name_top = int(h * 0.575)
+    _paste_right(img, nb, (w + nb.width - npad * 2) // 2 + npad, name_top, npad)
+    LAST_META["title"] = [int(w * 0.10), int(h * 0.445), int(w * 0.80), name_top + nb.height - int(h * 0.445)]
+
+    link = {"youtube": f"youtube.com/{cfg['channel']['youtube']}",
+            "tiktok": f"tiktok.com/{cfg['channel']['tiktok']}",
+            "facebook": f"facebook.com/{cfg['channel']['facebook']}"}[platform]
+    hf = T.font(T.LATIN_BOLD, int(h * 0.026))
+    ly2 = name_top + nb.height + int(h * 0.030)
+    d.rounded_rectangle([int(w * 0.12), ly2 - int(h * 0.008), int(w * 0.88), ly2 + int(h * 0.042)],
+                        int(h * 0.012), fill=(0, 0, 0, 130))
+    d.text((w // 2, ly2 + int(h * 0.014)), link, font=hf, fill=(226, 240, 252, 250), anchor="mm")
+    LAST_META["link_text"] = link
+
+    # متوسط الإضاءة ورا النص — لازم يبقى غامق عشان النص يبان
+    band = img.convert("L").crop((int(w * 0.10), int(h * 0.44), int(w * 0.90), ly2 + int(h * 0.05)))
+    px = list(band.getdata())
+    LAST_META["text_band_luma"] = round(sum(px) / max(1, len(px)), 1)
     return img.convert("RGB")
