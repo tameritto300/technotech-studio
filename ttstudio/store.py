@@ -259,3 +259,14 @@ def stats_today(projects_dir: Path) -> dict:
                 pending += 1
     return {"videos": videos, "posts": posts, "groups": len(data["groups"]),
             "pending_review": pending}
+
+def clear_pending_group_drafts() -> int:
+    """يشيل أي مسودة جروب لسه «جاهز للنشر» عشان مايتنشرش بالغلط."""
+    data = load()
+    before = len(data.get("log") or [])
+    data["log"] = [i for i in (data.get("log") or [])
+                   if not (i.get("kind") == "جروب" and i.get("status") == "جاهز للنشر")]
+    removed = before - len(data["log"])
+    if removed:
+        save(data)
+    return removed

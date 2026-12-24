@@ -1187,6 +1187,11 @@ class Handler(BaseHTTPRequestHandler):
                 (PROJECTS / "schedule.json").write_text("[]", "utf-8")
             return self._json({"scope": scope, "log": n_log, "notes": n_notes, "projects": moved})
 
+        if p == "/api/log/clear":
+            n = store.clear_pending_group_drafts()
+            store.notify(f"اتشال {n} مسودة جروب معلّقة")
+            return self._json({"removed": n})
+
         if p == "/api/cleanup":
             trash = PROJECTS / "_trash"
             moved = []

@@ -1457,7 +1457,9 @@ function renderReview(){
     };
     card.querySelector('[data-pub]').onclick = async () => {
       try{
-        const platforms = ['youtube','facebook','tiktok'].filter(p => state[p]);
+        // قاعدة: ينشر بس على المنصات اللي متعلمة في الشيك بوكس بتاع «هيتنشر فين؟»
+        const picked = [...document.querySelectorAll('[data-pubplat]')].filter(c => c.checked && !c.disabled).map(c => c.dataset.pubplat);
+        const platforms = picked.length ? picked : ['youtube','facebook','tiktok'].filter(p => state[p]);
         if(!platforms.length){ m.textContent = 'مفيش حساب متصل — سجّل من ⚙'; return; }
         await post('/api/publish', {id: it.id, platforms});
         m.textContent = 'بدأ النشر على: ' + platforms.join(' + ');
