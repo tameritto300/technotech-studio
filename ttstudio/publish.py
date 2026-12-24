@@ -138,7 +138,13 @@ def publish_all(project_dir: Path, platforms: list[str], cfg: dict) -> dict:
                             caps["youtube"]["tags"], cfg)
         results["youtube_short"] = r2
     if "facebook" in platforms:
-        results["facebook"] = upload_facebook(long_v, caps["facebook"]["caption"], cfg)
+        # لو المشروع شورت بس: ننشر ملف فيسبوك بتاع الشورت، مش اللونج
+        fb_v = pd / "out" / "short_facebook.mp4"
+        if not long_v.exists() and fb_v.exists():
+            fb_v = fb_v
+        else:
+            fb_v = long_v
+        results["facebook"] = upload_facebook(fb_v, caps["facebook"]["caption"], cfg)
     if "tiktok" in platforms:
         results["tiktok"] = upload_tiktok(short_v, caps["tiktok"]["caption"], cfg)
     (pd / "publish_result.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), "utf-8")
