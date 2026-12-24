@@ -197,6 +197,29 @@ def check(project_dir: Path, platforms: list[str] | None = None,
         man = {}
     plats = platforms or ["youtube", "facebook", "tiktok"]
 
+    # ---- 41: فيديو جهاز لازم صور حقيقية للجهاز والإكسسوارات والعلبة
+    spec_file = pd / "spec.json"
+    if spec_file.exists():
+        try:
+            spec = _json.loads(spec_file.read_text("utf-8"))
+        except Exception:  # noqa: BLE001
+            spec = {}
+        if spec.get("device"):
+            photos = spec.get("photos") or []
+            kinds = {str((ph or {}).get("kind", "")).strip().lower() for ph in photos if isinstance(ph, dict)}
+            device_n = sum(1 for ph in photos if isinstance(ph, dict) and str(ph.get("kind", "")).lower() == "device")
+            has_accessory = bool({"accessory", "box"} & kinds)
+            bad41 = []
+            if device_n < 2:
+                bad41.append(f"صور الجهاز الحقيقية {device_n} والمطلوب 2 على الأقل")
+            if not has_accessory:
+                bad41.append("مفيش صورة إكسسوار (شاحن/كابل/جراب) ولا صورة العلبة")
+            if bad41:
+                failures.append(_fail("41", "device_photos", "صور الجهاز والإكسسوارات",
+                                      " | ".join(bad41) + " — قاعدة 41: ممنوع جرافيك تسويقي بدل الصور الحقيقية"))
+            else:
+                checks.append({"code": "device_photos", "rule": "41", "ok": True,
+                               "title": "صور الجهاز والإكسسوارات", "note": f"{len(photos)} صورة حقيقية"})
     # ---- 39: نسخة ريل للفيسبوك، عمودية، لحد 90 ثانية
     reel = pd / "out" / "reel.mp4"
     if not reel.exists():
