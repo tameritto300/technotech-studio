@@ -104,6 +104,44 @@ def _synthesize_grouped(items: list[tuple[str, Path]], diacs: list[str], cfg: di
     return results
 
 
+def verify_transcript(audio: Path, expected: str, cfg: dict) -> dict:
+    """يتأكد إن الصوت المتولّد بيتحوّل لنفس الكلام المكتوب (مش فصحى ولا كلام تاني)."""
+    import base64
+    import json as _json
+    import re as _re
+
+    import requests
+
+    llm = cfg.get("llm") or {}
+    key = llm.get("api_key") or ""
+    if not key:
+        return {"ok": None, "why": "مفيش مفتاح"}
+    base = (llm.get("base_url") or "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
+    try:
+        raw = Path(audio).read_bytes()
+        if len(raw) > 6_000_000:
+            return {"ok": None, "why": "الملف كبير للفحص"}
+        body = {"contents": [{"role": "user", "parts": [
+            {"text": "اكتب اللي بيتقال في التسجيل ده بالحرف بالعربي، من غير أي تعليق."},
+            {"inlineData": {"mimeType": "audio/mp3", "data": base64.b64encode(raw).decode()}}]}]}
+        r = requests.post(f"{base}/models/gemini-2.5-flash:generateContent",
+                          headers={"x-goog-api-key": key}, json=body, timeout=180)
+        if r.status_code != 200:
+            return {"ok": None, "why": f"HTTP {r.status_code}"}
+        heard = "".join(p.get("text", "") for p in
+                        r.json()["candidates"][0]["content"].get("parts") or []).strip()
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": None, "why": f"{type(exc).__name__}"}
+
+    def words(t: str) -> set[str]:
+        t = _re.sub(r"[^\w\s\u0600-\u06FF]", " ", t)
+        return {w for w in t.split() if len(w) > 2}
+
+    exp, got = words(expected), words(heard)
+    overlap = len(exp & got) / max(1, len(exp))
+    return {"ok": overlap >= 0.6, "overlap": round(overlap, 2), "heard": heard[:400]}
+
+
 def diacritize_many(texts: list[str], cfg: dict, batch: int = 20) -> list[str]:
     """تشكيل دفعات: نداء واحد لكل ٢٠ مقطع، وبيرجع نفس عدد النصوص بالترتيب."""
     import json
@@ -319,9 +357,10 @@ def synthesize_many(items: list[tuple[str, Path]], cfg: dict) -> list[Path]:
 
     if provider == "gemini":
         texts = [t for t, _ in items]
-        diacs = diacritize_many(texts, cfg)
+        # النص بيتقرا زي ما هو مكتوب بالمصري (مفيش تشكيل) — قرار المستخدم
+        diacs = diacritize_many(texts, cfg) if (cfg.get("voice") or {}).get("diacritize") else texts
         group = int((cfg.get("voice") or {}).get("group_size") or 0)
-        if group > 1 and len(items) > group:
+        if group > 1 and len(items) > 1:
             # توليد بأقسام: طلب واحد لكل مجموعة، وبعدها تقطيع على الصمت
             return _synthesize_grouped(items, diacs, cfg, group)
         from concurrent.futures import ThreadPoolExecutor
