@@ -1309,6 +1309,13 @@ def main():
     threading.Thread(target=restore_projects_from_archive, daemon=True,
                      name="restore-archive").start()
     try:
+        from ttstudio import statestore
+        back = statestore.restore()
+        if back:
+            print("[state] رجّعت من الأرشيف:", ", ".join(back[:12]))
+    except Exception as exc:  # noqa: BLE001
+        print("[state] تعذر استرجاع حالة المراجعة:", exc)
+    try:
         from ttstudio import tiktok_oauth, tokenstore
         _cfg = cfgmod.load_config()
         fixed = tokenstore.restore(_cfg)

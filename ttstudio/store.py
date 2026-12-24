@@ -56,6 +56,11 @@ def load() -> dict:
 def save(data: dict) -> None:
     DATA.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), "utf-8")
+    try:
+        from . import statestore
+        statestore.save(data)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 # ------------------------------------------------------------------ جروبات
