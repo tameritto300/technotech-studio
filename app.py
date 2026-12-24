@@ -571,6 +571,31 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"items": items})
         if p == "/api/archive":
             return self._json(vault.overview(PROJECTS))
+        if p == "/api/page/videos":
+            f = ((cfgmod.load_config().get("publish") or {}).get("facebook") or {})
+            page_id = str(f.get("page_id") or "").strip()
+            tok = str(f.get("page_access_token") or "").strip()
+            if not page_id or not tok:
+                return self._json({"error": "مفيش توكن فيسبوك", "videos": []}, 400)
+            try:
+                lim = int((parse_qs(u.query).get("limit") or ["15"])[0])
+            except ValueError:
+                lim = 15
+            try:
+                r = requests.get(f"https://graph.facebook.com/v21.0/{page_id}/videos",
+                                 params={"fields": "id,title,description,created_time,permalink_url",
+                                         "limit": lim, "access_token": tok}, timeout=30)
+                data = r.json()
+            except Exception as exc:  # noqa: BLE001
+                return self._json({"error": f"فشل الاتصال بفيسبوك: {exc}", "videos": []}, 502)
+            if "error" in data:
+                e = data["error"]
+                return self._json({"error": f"code={e.get('code')} {e.get('message')}", "videos": []}, 400)
+            vids = [{"id": v.get("id"), "title": v.get("title") or "",
+                     "description": (v.get("description") or "")[:200],
+                     "created_time": v.get("created_time"),
+                     "url": v.get("permalink_url")} for v in data.get("data", [])]
+            return self._json({"page_id": page_id, "count": len(vids), "videos": vids})
         if p == "/api/review/item":
             pid = (parse_qs(u.query).get("id") or [""])[0]
             try:
