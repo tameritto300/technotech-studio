@@ -251,6 +251,11 @@ def check(project_dir: Path, platforms: list[str] | None = None,
 
     # ---- 24 + 25: الكابشن والهاشتاجات والـ CTA واللينكات
     caps = _captions_text(man)
+    if not caps:
+        try:
+            caps = _captions_text({"captions": _json.loads((pd / "captions.json").read_text("utf-8"))})
+        except Exception:  # noqa: BLE001
+            caps = {}
     for p in plats:
         if p not in caps:
             continue

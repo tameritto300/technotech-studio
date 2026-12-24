@@ -56,24 +56,31 @@ def format_caption(cta: str, tags=None) -> str:
     return f"{text} {joined}" if joined else text
 
 
+def _source_line(src: str) -> str:
+    """اسم المصدر والتاريخ من غير لينك — القاعدة ٢٤: ممنوع لينكات من منصة تانية في الكابشن."""
+    line = re.split(r"https?://", src)[0]
+    line = line.strip().rstrip(":—- ").strip()
+    return f"- {line}" if line else ""
+
+
 def build(script: dict, cfg: dict) -> dict:
     ch = cfg["channel"]
     title = script["title"][:95]
-    points = [s["text"] for s in script["scenes"]]
+    scenes = [s["text"] for s in script["scenes"]]
+    # الهوك هو نفسه أول مشهد — ما يتكررش في الوصف
+    points = [t for i, t in enumerate(scenes) if not (i == 0 and t.strip() == script["hook"].strip())]
     raw_tags = script.get("hashtags", [])
     tags = " ".join(_unique(raw_tags))
     cta_text, _ = split_cta(script["cta"])
     cta_line = format_caption(script["cta"], raw_tags)
-    sources = script.get("sources", [])
-    src_block = "\n".join(f"- {s}" for s in sources) if sources else ""
+    src_lines = [ln for ln in (_source_line(x) for x in script.get("sources", [])) if ln]
 
+    # القاعدة ٢٤: لينك واحد بس، بتاع نفس المنصة، وفي سطر لوحده
+    yt_link = f"https://youtube.com/@{ch['youtube'].lstrip('@')}"
     yt_desc = "\n".join([
         script["hook"], "", "في الفيديو:", *[f"• {p}" for p in points[:10]], "",
-        cta_text, "",
-        f"قناة تكنو تك: youtube.com/{ch['youtube']}",
-        f"تيك توك: tiktok.com/{ch['tiktok']}",
-        f"فيسبوك: facebook.com/{ch['facebook']}",
-        "", "المصادر:" if src_block else "", src_block,
+        cta_text, "", yt_link,
+        *(["", "المصادر:", *src_lines] if src_lines else []),
         "", tags,
     ]).strip()
 
