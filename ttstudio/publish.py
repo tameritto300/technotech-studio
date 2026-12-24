@@ -66,14 +66,31 @@ def facebook_ready(cfg: dict) -> bool:
     return bool(f.get("page_id") and f.get("page_access_token"))
 
 
+def _page_token(f: dict) -> str:
+    """توكن مستخدم نظام مش توكن صفحة. بنحوّله لتوكن الصفحة الأول."""
+    token = f.get("page_access_token", "")
+    page_id = f.get("page_id", "")
+    try:
+        r = requests.get(f"https://graph.facebook.com/v21.0/{page_id}",
+                         params={"fields": "access_token", "access_token": token}, timeout=30)
+        if r.status_code == 200:
+            pt = (r.json() or {}).get("access_token")
+            if pt:
+                return pt
+    except requests.RequestException:
+        pass
+    return token
+
+
 def upload_facebook(video: Path, caption: str, cfg: dict) -> dict:
     if not facebook_ready(cfg):
         return {"ok": False, "url": None, "error": "توكن صفحة فيسبوك غير مسجل"}
     f = cfg["publish"]["facebook"]
+    token = _page_token(f)
     try:
         with open(video, "rb") as fh:
             r = requests.post(f"https://graph-video.facebook.com/v21.0/{f['page_id']}/videos",
-                              data={"description": caption, "access_token": f["page_access_token"]},
+                              data={"description": caption, "access_token": token},
                               files={"source": (video.name, fh, "video/mp4")}, timeout=1800)
         if r.status_code != 200:
             # نسجّل رد ميتا بالحرف: الرسالة + الكود + السبب الفرعي
