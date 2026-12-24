@@ -94,5 +94,5 @@ def build(script: dict, cfg: dict) -> dict:
             "privacy": cfg["publish"]["youtube"].get("privacy", "public"),
         },
         "tiktok": {"caption": short_caption[:2100]},
-        "facebook": {"caption": f"{script['hook']}\n\n{cta_line}"},
+        "facebook": {"caption": f"{script['hook']}\n\n{cta_line}\n\nhttps://www.facebook.com/{ch['facebook'].lstrip('@')}"},
     }

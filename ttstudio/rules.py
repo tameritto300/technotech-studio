@@ -29,6 +29,8 @@ SHORT_MAX_SECONDS = 40      # قاعدة 6: الشورت 40 ثانية كحد أ
 LONG_MIN_SECONDS = 170      # قاعدة 6: الطويل 3–4 دقايق
 LONG_MAX_SECONDS = 260      # قاعدة 6: أقصى 4 دقايق (+ هامش)
 MIN_SECONDS = 10            # قاعدة 6: أي فيديو أقل من 10 ثواني مرفوض
+REEL_MAX_SECONDS = 90       # قاعدة 39: ريل الفيسبوك لحد 90 ثانية
+PAGE_MENTION = ("تكنو تك", "technotech.eg")   # قاعدة 40: توصية الصفحة
 SAFE_VERTICAL = {"top": 160, "bottom": 420, "right": 170, "left": 80}   # قاعدة 21
 
 ARABIC_DIGITS = re.compile(r"[\u0660-\u0669\u06F0-\u06F9]")
@@ -195,6 +197,29 @@ def check(project_dir: Path, platforms: list[str] | None = None,
         man = {}
     plats = platforms or ["youtube", "facebook", "tiktok"]
 
+    # ---- 39: نسخة ريل للفيسبوك، عمودية، لحد 90 ثانية
+    reel = pd / "out" / "reel.mp4"
+    if not reel.exists():
+        failures.append(_fail("39", "reel_missing", "نسخة الريل",
+                              "مفيش out/reel.mp4 — كل فيديو لازم يطلع منه ريل للفيسبوك لحد 90 ثانية"))
+    else:
+        rmeta = _probe(reel) or (man.get("reel") or {})
+        rw = rmeta.get("width") or (rmeta.get("size") or [0, 0])[0]
+        rh = rmeta.get("height") or (rmeta.get("size") or [0, 0])[1]
+        rdur = float(rmeta.get("duration") or 0)
+        bad39 = []
+        if (rw, rh) and (int(rw), int(rh)) != (1080, 1920):
+            bad39.append(f"الريل مقاسه {rw}×{rh} والمطلوب 1080×1920")
+        if rdur and rdur > REEL_MAX_SECONDS:
+            bad39.append(f"الريل {rdur} ثانية والحد الأقصى 90 ثانية")
+        if rdur and rdur < MIN_SECONDS:
+            bad39.append(f"الريل {rdur} ثانية — قصير أوي")
+        if bad39:
+            failures.append(_fail("39", "reel", "نسخة الريل", " | ".join(bad39)))
+        else:
+            checks.append({"code": "reel", "rule": "39", "ok": True,
+                           "title": "نسخة الريل", "note": f"{rw}×{rh} — {rdur} ثانية"})
+
     # ---- 19 + 6: المقاسات والمدة من الملف نفسه
     for key, (w, h, label) in SPECS.items():
         if key == "story":
@@ -326,7 +351,8 @@ def check(project_dir: Path, platforms: list[str] | None = None,
 
         # قاعدة 38: لينك كامل بنص عادي (https) — ممنوع youtu.be والهاندل لوحده
         short_links = re.findall(r"youtu\.be/\S+", body)
-        bare = [h for h in re.findall(r"(?<!https://)(?<!/)\b(?:www\.)?(?:youtube|tiktok|facebook)\.com/\S+", body)]
+        body_no_urls = re.sub(r"https?://\S+", " ", body)
+        bare = re.findall(r"\b(?:www\.)?(?:youtube|tiktok|facebook)\.com/\S+", body_no_urls)
         if short_links or bare:
             parts = []
             if short_links:
@@ -339,6 +365,17 @@ def check(project_dir: Path, platforms: list[str] | None = None,
         else:
             checks.append({"code": "full_links", "rule": "38", "ok": True,
                            "title": "اللينكات كاملة", "note": f"{p}: https كامل"})
+
+        # قاعدة 40: توصية بصفحة تكنو تك على فيسبوك (اسم الصفحة في الكل، ولينكها في نسخة فيسبوك بس)
+        if "صفحة" not in body and "فيسبوك" not in body:
+            failures.append(_fail("40", "page_reco", "توصية الصفحة",
+                                  f"كابشن {p} مفيهوش توصية بصفحة تكنو تك على فيسبوك"))
+        elif p == "facebook" and "facebook.com/" not in body and "technotech.eg" not in body:
+            failures.append(_fail("40", "page_link", "لينك الصفحة",
+                                  "كابشن فيسبوك لازم فيه لينك الصفحة — قاعدة 40"))
+        else:
+            checks.append({"code": "page_reco", "rule": "40", "ok": True,
+                           "title": "توصية الصفحة", "note": f"{p}: موجودة"})
 
     # ---- 34/35/36: صورته على كل كارت، اللوجو فوق شمال، وكارت النهاية بصورته خلفية
     try:

@@ -11,7 +11,9 @@ import threading
 import time
 from pathlib import Path
 
-from . import captions, cards, logs, render, script, tts
+from . import captions, cards, logs, render, rules, script, tts
+
+REEL_MAX_SECONDS = rules.REEL_MAX_SECONDS
 
 
 def _retry(fn, attempts: int = 3, delay: float = 1.5, label: str = ""):
@@ -49,6 +51,10 @@ def prepare(pd: Path, spec: dict, cfg: dict) -> dict:
             scr = None
     if scr is None:
         scr = script.build({**spec, "target_seconds": spec.get("target_seconds") or 0}, cfg)
+    # قاعدة 40: توصية بصفحة تكنو تك على فيسبوك — جملة منطوقة في الـCTA (باسم الصفحة، من غير لينك)
+    _reco = "وتابع صفحة تكنو تك على فيسبوك"
+    if _reco not in (scr.get("cta") or ""):
+        scr["cta"] = ((scr.get("cta") or "").strip().rstrip(".") + "، " + _reco + ".").strip("، ")
     (pd / "script.json").write_text(json.dumps(scr, ensure_ascii=False, indent=2), "utf-8")
 
     images = [p for p in spec.get("images", []) if p]
@@ -145,6 +151,21 @@ def render_all(pd: Path, cfg: dict) -> dict:
     short_info = _retry(lambda: render.build_video(short_segments, short_size, pd / "out" / "short.mp4",
                                                    pd / "work", cfg, whoosh), label="render-short")
 
+    # قاعدة 39: نسخة ريل للفيسبوك — عمودية، مقصوصة من سكربت اللونج، لحد 90 ثانية
+    _status(pd, "reel", 85, "برندر نسخة الريل للفيسبوك...")
+    reel_segments, spent_reel = [], 0.0
+    for seg in segments:
+        if reel_segments and spent_reel + seg["duration"] > REEL_MAX_SECONDS:
+            break
+        reel_segments.append(seg)
+        spent_reel += seg["duration"]
+    if reel_segments[-1] is not segments[-1]:
+        reel_segments.append(segments[-1])
+    reel_rows = [{"frame": s["frame_short"], "audio": s["audio"], "duration": s["duration"]}
+                 for s in reel_segments]
+    reel_info = _retry(lambda: render.build_video(reel_rows, short_size, pd / "out" / "reel.mp4",
+                                                  pd / "work", cfg, whoosh), label="render-reel")
+
     # نسخة المعاينة بتتعمل في الخلفية عشان ما تأخرش تسليم الفيديو
     def _previews() -> None:
         try:
@@ -168,6 +189,7 @@ def render_all(pd: Path, cfg: dict) -> dict:
         "hook": scr["hook"],
         "long": long_info,
         "short": short_info,
+        "reel": reel_info,
         "cards": {"opening": "cards/opening_long.png", "opening_short": "cards/opening_short.png",
                   "thumbnail": "cards/thumbnail.jpg", "end": "cards/end_long.png"},
         "captions": caps,

@@ -17,22 +17,25 @@ def make_project(root: Path, **over) -> Path:
     (pd / "cards").mkdir()
     for c in ("opening_long.png", "end_long.png", "thumbnail.jpg"):
         (pd / "cards" / c).write_bytes(b"x")
-    cap = ("عنوان الفيديو\n\nاشترك في قناة تكنو تك وفعّل الجرس\n\n"
+    cap = ("عنوان الفيديو\n\nاشترك في قناة تكنو تك وفعّل الجرس وتابع صفحة تكنو تك على فيسبوك\n\n"
            "#تكنو_تك #تقنية #موبايلات")
     man = {
         "title": "3 حيل في أندرويد توفر البطارية",
         "long": {"duration": 200.0, "size": [1920, 1080]},
         "short": {"duration": 38.0, "size": [1080, 1920]},
+        "reel": {"duration": 72.0, "size": [1080, 1920]},
         "cards": {"opening": "cards/opening_long.png", "end": "cards/end_long.png",
                   "thumbnail": "cards/thumbnail.jpg"},
         "captions": {"youtube": {"title": "3 حيل في أندرويد | تكنو تك", "description": cap},
-                     "tiktok": {"caption": cap}, "facebook": {"caption": cap}},
+                     "tiktok": {"caption": cap},
+                     "facebook": {"caption": cap + "\n\nhttps://www.facebook.com/technotech.eg"}},
         "render": {"fps": 25},
     }
     man.update(over)
     (pd / "manifest.json").write_text(json.dumps(man, ensure_ascii=False), "utf-8")
     (pd / "out" / "long.mp4").write_bytes(b"0")
     (pd / "out" / "short.mp4").write_bytes(b"0")
+    (pd / "out" / "reel.mp4").write_bytes(b"0")
     # كروت سليمة: صورته كبيرة، اللوجو فوق شمال من غير تلاصق، وكارت النهاية نصّه مقروء
     (pd / "frames").mkdir(exist_ok=True)
     card_meta = {
@@ -140,7 +143,7 @@ class RulesCheckTest(unittest.TestCase):
         ok = rules.check(pd, cards_ok=True,
                          explicit={"text": "فيديو ١٥ دقيقة", "waives": ["6"]})
         self.assertFalse(ok["ok"])
-        self.assertEqual({f["code"] for f in ok["failures"]}, {"tags_tiktok", "cta_tiktok"})
+        self.assertEqual({f["code"] for f in ok["failures"]}, {"tags_tiktok", "cta_tiktok", "page_reco"})
         self.assertEqual({d["code"] for d in ok["deviations"]}, {"long_too_long"})
 
     def test_cards_must_be_reviewed(self):
