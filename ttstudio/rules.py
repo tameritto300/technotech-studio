@@ -220,8 +220,100 @@ def check(project_dir: Path, platforms: list[str] | None = None,
             else:
                 checks.append({"code": "device_photos", "rule": "41", "ok": True,
                                "title": "صور الجهاز والإكسسوارات", "note": f"{len(photos)} صورة حقيقية"})
-    # ---- 42: ممنوع رندر بكليب قديم من الكاش
+    # ---- 2 / 7 / 16: المصادر، الصور الحقيقية، ومنع الووترمارك
     has_video = any((pd / "out" / n).exists() for n in ("short.mp4", "reel.mp4", "long.mp4"))
+    spec = {}
+    spec_file = pd / "spec.json"
+    if spec_file.exists():
+        try:
+            spec = _json.loads(spec_file.read_text("utf-8"))
+        except Exception:  # noqa: BLE001
+            spec = {}
+    if has_video:
+        if not spec:
+            failures.append(_fail("2", "no_spec", "مفيش مصادر",
+                                  "مفيش spec.json — كل رقم لازم يكون له مصدر رسمي مسجّل"))
+        else:
+            srcs = [s for s in (spec.get("sources") or []) if str(s).startswith("http")]
+            if not srcs:
+                failures.append(_fail("2", "no_sources", "مفيش مصادر",
+                                      "spec.json مفيهوش أي لينك مصدر رسمي"))
+            blob = " ".join([str(spec.get("topic") or ""), str(spec.get("title") or "")] +
+                            [str(x) for x in (spec.get("points") or [])])
+            for cap in _captions_text(man).values():
+                blob += " " + str(cap)
+            if re.search(r"\$|دولار|USD", blob):
+                failures.append(_fail("2", "usd_price", "السعر مش بالجنيه",
+                                      "فيه سعر بالدولار في المحتوى — القاعدة: السعر بالجنيه المصري "
+                                      "من الصفحة الرسمية المصرية"))
+            photos = spec.get("photos") or []
+            MARKETING = ("gsmarena_", "tile", "spec-", "specs_", "banner")
+            bad7 = []
+            for ph in photos:
+                if not isinstance(ph, dict):
+                    continue
+                f = str(ph.get("file") or "")
+                if any(k in f.lower() for k in MARKETING):
+                    bad7.append(f"صورة جرافيك تسويقي: {Path(f).name}")
+                if not str(ph.get("source") or "").startswith("http"):
+                    bad7.append(f"{Path(f).name}: مفيش لينك مصدر للصورة")
+                if re.search(r"tiktok\.com|facebook\.com|instagram\.com",
+                             str(ph.get("source") or "")):
+                    failures.append(_fail("16", "watermark_src", "ووترمارك مصدر",
+                                          f"{Path(f).name}: الصورة من منصة اجتماعية — غالبًا عليها ووترمارك"))
+            if not photos:
+                failures.append(_fail("7", "no_photos", "صور المحتوى",
+                                      "مفيش صور محتوى مسجّلة في spec.photos"))
+            elif bad7:
+                failures.append(_fail("7", "bad_photos", "صور المحتوى",
+                                      " | ".join(bad7[:5])))
+            else:
+                checks.append({"code": "bad_photos", "rule": "7", "ok": True,
+                               "title": "صور المحتوى حقيقية", "note": f"{len(photos)} صورة بمصدر"})
+
+    # ---- 10: فيديو تصوير حقيقي مش صور ثابتة
+    if has_video:
+        real_src = str(man.get("source_video") or "")
+        if not real_src:
+            failures.append(_fail("10", "not_real_video", "فيديو تصوير حقيقي",
+                                  "مفيش source_video في المانيفست — الفيديو مبني من صور ثابتة، "
+                                  "والقاعدة بتطلب تصوير حقيقي"))
+        else:
+            checks.append({"code": "not_real_video", "rule": "10", "ok": True,
+                           "title": "فيديو تصوير حقيقي", "note": Path(real_src).name})
+
+    # ---- 14: المناطق الآمنة ومنع خطوط القطع المستقيمة
+    cards_meta = {}
+    cm = pd / "frames" / "cards.json"
+    if cm.exists():
+        try:
+            cards_meta = _json.loads(cm.read_text("utf-8"))
+        except Exception:  # noqa: BLE001
+            cards_meta = {}
+    bad14 = []
+    for name, meta in cards_meta.items():
+        if not isinstance(meta, dict):
+            continue
+        size = meta.get("size") or [0, 0]
+        w, h = int(size[0]), int(size[1])
+        if not (w and h) or h <= w:
+            continue
+        for key, label, margin in (("title", "العنوان", 60), ("logo", "اللوجو", 40)):
+            box = meta.get(key) or []
+            if len(box) != 4:
+                continue
+            x, y, bw, bh = (int(v) for v in box)
+            if x < margin or x + bw > w - margin:
+                bad14.append(f"{name}: {label} أقرب من {margin} بكسل للحافة الجانبية")
+            if y + bh > h - 210:
+                bad14.append(f"{name}: {label} داخل آخر 210 بكسل من تحت")
+    if bad14:
+        failures.append(_fail("14", "safe_area", "المناطق الآمنة", " | ".join(bad14[:5])))
+    elif cards_meta:
+        checks.append({"code": "safe_area", "rule": "14", "ok": True,
+                       "title": "المناطق الآمنة", "note": f"{len(cards_meta)} كارت"})
+
+    # ---- 42: ممنوع رندر بكليب قديم من الكاش
     newest_input, input_name = 0, ""
     for pattern, label in (("frames/*.png", "الكادرات"), ("audio/*.mp3", "الصوت")):
         for f in pd.glob(pattern):

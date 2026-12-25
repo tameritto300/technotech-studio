@@ -30,9 +30,21 @@ def make_project(root: Path, **over) -> Path:
                      "tiktok": {"caption": cap},
                      "facebook": {"caption": cap + "\n\nhttps://www.facebook.com/technotech.eg"}},
         "render": {"fps": 25},
+        "source_video": "footage/hands_on.mp4",
     }
     man.update(over)
     (pd / "manifest.json").write_text(json.dumps(man, ensure_ascii=False), "utf-8")
+    (pd / "spec.json").write_text(json.dumps({
+        "topic": "3 حيل في أندرويد", "title": "3 حيل في أندرويد توفر البطارية",
+        "sources": ["https://www.android.com/"],
+        "photos": [{"file": str(pd / "images" / "real" / "shot1.jpg"), "kind": "device",
+                    "source": "https://www.android.com/gallery"},
+                   {"file": str(pd / "images" / "real" / "shot2.jpg"), "kind": "device",
+                    "source": "https://www.android.com/gallery"},
+                   {"file": str(pd / "images" / "real" / "box.jpg"), "kind": "box",
+                    "source": "https://www.android.com/gallery"}],
+        "device": True,
+    }, ensure_ascii=False), "utf-8")
     (pd / "out" / "long.mp4").write_bytes(b"0")
     (pd / "out" / "short.mp4").write_bytes(b"0")
     (pd / "out" / "reel.mp4").write_bytes(b"0")
