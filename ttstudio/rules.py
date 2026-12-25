@@ -567,6 +567,13 @@ def check(project_dir: Path, platforms: list[str] | None = None,
                            "title": "اللينكات كاملة", "note": f"{p}: https كامل"})
 
         # قاعدة 40: توصية بصفحة تكنو تك على فيسبوك (اسم الصفحة في الكل، ولينكها في نسخة فيسبوك بس)
+        if p == "facebook":
+            approved = pd / "caption_facebook.txt"
+            if approved.exists():
+                try:
+                    body = approved.read_text("utf-8")
+                except Exception:  # noqa: BLE001
+                    pass
         if "صفحة" not in body and "فيسبوك" not in body:
             failures.append(_fail("40", "page_reco", "توصية الصفحة",
                                   f"كابشن {p} مفيهوش توصية بصفحة تكنو تك على فيسبوك"))
