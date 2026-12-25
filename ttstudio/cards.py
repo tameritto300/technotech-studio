@@ -490,6 +490,14 @@ def end_card_platform(cfg: dict, size: tuple[int, int], platform: str) -> Image.
                         int(h * 0.012), fill=(0, 0, 0, 130))
     d.text((w // 2, ly2 + int(h * 0.014)), link, font=hf, fill=(226, 240, 252, 250), anchor="mm")
     LAST_META["link_text"] = link
+    try:  # قاعدة 44: بنسجّل المنصة واللينك عشان الفحص يتأكد إن الكارت منصة واحدة بس
+        import json as _json
+        meta_dir = Path(LAST_META.get("meta_dir") or ".")
+        (meta_dir / f"end_meta_{platform}.json").write_text(
+            _json.dumps({"platform": platform, "link": link, "title": main,
+                         "link_text": link}, ensure_ascii=False, indent=2), "utf-8")
+    except Exception:  # noqa: BLE001
+        pass
 
     # متوسط الإضاءة ورا النص — لازم يبقى غامق عشان النص يبان
     band = img.convert("L").crop((int(w * 0.10), int(h * 0.44), int(w * 0.90), ly2 + int(h * 0.05)))

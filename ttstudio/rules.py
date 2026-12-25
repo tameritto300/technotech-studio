@@ -220,6 +220,70 @@ def check(project_dir: Path, platforms: list[str] | None = None,
             else:
                 checks.append({"code": "device_photos", "rule": "41", "ok": True,
                                "title": "صور الجهاز والإكسسوارات", "note": f"{len(photos)} صورة حقيقية"})
+    # ---- 42: ممنوع رندر بكليب قديم من الكاش
+    has_video = any((pd / "out" / n).exists() for n in ("short.mp4", "reel.mp4", "long.mp4"))
+    newest_input, input_name = 0, ""
+    for pattern, label in (("frames/*.png", "الكادرات"), ("audio/*.mp3", "الصوت")):
+        for f in pd.glob(pattern):
+            m = int(f.stat().st_mtime)
+            if m > newest_input:
+                newest_input, input_name = m, f.name
+    for name in (("short.mp4", "reel.mp4") if has_video else ()):
+        vid = pd / "out" / name
+        if vid.exists() and newest_input and int(vid.stat().st_mtime) < newest_input:
+            failures.append(_fail("42", "stale_render", "رندر بكليب قديم",
+                                  f"{name} أقدم من {input_name} — يعني اتبنى من كاش قديم، "
+                                  f"افضي الكاش وارندر من جديد"))
+    if has_video and not any(f.get("rule") == "42" for f in failures):
+        checks.append({"code": "stale_render", "rule": "42", "ok": True,
+                       "title": "مفيش رندر بكليب قديم", "note": "الفيديوهات أحدث من الكادرات والصوت"})
+
+    # ---- 43: فحص نطق بالتحويل الصوتي قبل التسليم
+    tfile = pd / "transcript_check.json"
+    if not has_video:
+        pass
+    elif not tfile.exists():
+        failures.append(_fail("43", "asr_missing", "فحص النطق",
+                              "مفيش transcript_check.json — لازم ASR على الصوت النهائي "
+                              "والتأكد من نطق كل رقم ووحدة واسم منتج قبل التسليم"))
+    else:
+        try:
+            tdata = _json.loads(tfile.read_text("utf-8"))
+        except Exception:  # noqa: BLE001
+            tdata = {}
+        bad = [str(k) for k, v in (tdata.get("items") or {}).items() if not (v or {}).get("ok")]
+        if bad:
+            failures.append(_fail("43", "asr_bad", "نطق غلط في الصوت",
+                                  "الكلمات دي اتسمعت غلط: " + "، ".join(bad[:6]) +
+                                  " — صحّح السكربت وأعد التوليد والرندر"))
+        else:
+            checks.append({"code": "asr_bad", "rule": "43", "ok": True,
+                           "title": "فحص النطق", "note": f"{len(tdata.get('items') or {})} مقطع متفحص"})
+
+    # ---- 44: كارت نهاية بمنصة واحدة بس
+    plats = {"youtube": "youtube.com", "tiktok": "tiktok.com", "facebook": "facebook.com"}
+    bad44, seen44 = [], 0
+    for plat, dom in plats.items():
+        mf = pd / "cards" / f"end_meta_{plat}.json"
+        if not mf.exists():
+            continue
+        seen44 += 1
+        try:
+            meta = _json.loads(mf.read_text("utf-8"))
+        except Exception:  # noqa: BLE001
+            bad44.append(f"{plat}: ملف الميتا تالف")
+            continue
+        link = str(meta.get("link") or "")
+        others = [d for p2, d in plats.items() if p2 != plat and d in link]
+        if dom not in link or others:
+            bad44.append(f"{plat}: اللينك «{link}» — لازم يكون {dom} بس")
+    if bad44:
+        failures.append(_fail("44", "one_platform", "كارت نهاية منصة واحدة",
+                              " | ".join(bad44)))
+    elif seen44:
+        checks.append({"code": "one_platform", "rule": "44", "ok": True,
+                       "title": "كارت نهاية منصة واحدة", "note": f"{seen44} نسخة"})
+
     # ---- 39: نسخة ريل للفيسبوك، عمودية، لحد 90 ثانية
     reel = pd / "out" / "reel.mp4"
     if not reel.exists():

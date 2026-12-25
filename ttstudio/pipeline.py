@@ -166,6 +166,31 @@ def render_all(pd: Path, cfg: dict) -> dict:
     reel_info = _retry(lambda: render.build_video(reel_rows, short_size, pd / "out" / "reel.mp4",
                                                   pd / "work", cfg, whoosh), label="render-reel")
 
+    # قاعدة 43: فحص النطق بالتحويل الصوتي على الصوت النهائي (في الخلفية)
+    def _asr_check() -> None:
+        try:
+            items = {}
+            for s in segments:
+                name = Path(s["audio"]).stem
+                exp = next((x for x in [scr.get("hook")] +
+                            [sc.get("text", "") for sc in scr.get("scenes", [])] +
+                            [scr.get("cta")] if x and name in ("hook", "cta")) or "", "")
+                if name.startswith("scene_"):
+                    idx = int(name.split("_")[1])
+                    exp = scr["scenes"][idx].get("text", "") if idx < len(scr["scenes"]) else ""
+                if not exp:
+                    continue
+                res = tts.verify_transcript(Path(s["audio"]), exp, cfg)
+                items[name] = {"ok": bool(res.get("ok")), "heard": (res.get("heard") or "")[:200],
+                               "overlap": res.get("overlap")}
+            (pd / "transcript_check.json").write_text(
+                json.dumps({"checked_at": time.strftime("%Y-%m-%d %H:%M"), "items": items},
+                           ensure_ascii=False, indent=2), "utf-8")
+        except Exception as exc:  # noqa: BLE001
+            logs.log_error("asr-check", exc)
+
+    threading.Thread(target=_asr_check, daemon=True, name="asr-check").start()
+
     # نسخة المعاينة بتتعمل في الخلفية عشان ما تأخرش تسليم الفيديو
     def _previews() -> None:
         try:

@@ -51,6 +51,17 @@ def make_project(root: Path, **over) -> Path:
                               "link_text": "youtube.com/@mobitechphon"},
     }
     (pd / "frames" / "cards.json").write_text(json.dumps(card_meta, ensure_ascii=False), "utf-8")
+    # قاعدة 43: فحص النطق بالتحويل الصوتي قبل التسليم
+    (pd / "transcript_check.json").write_text(
+        json.dumps({"items": {"hook": {"ok": True}, "scene_00": {"ok": True}}}, ensure_ascii=False),
+        "utf-8")
+    # قاعدة 44: كارت نهاية بمنصة واحدة لكل نسخة
+    for plat, link in (("youtube", "youtube.com/@mobitechphon"),
+                       ("tiktok", "tiktok.com/@technotech.eg"),
+                       ("facebook", "facebook.com/technotech.eg")):
+        (pd / "cards").mkdir(exist_ok=True)
+        (pd / "cards" / f"end_meta_{plat}.json").write_text(
+            json.dumps({"platform": plat, "link": link}, ensure_ascii=False), "utf-8")
     return pd
 
 

@@ -90,6 +90,12 @@ def build_video(segments: list[dict], size: tuple[int, int], out_path: Path, wor
     zoom = float(r.get("kenburns_zoom", 0.10))
     clips_dir = workdir / "clips"
     clips_dir.mkdir(parents=True, exist_ok=True)
+    # قاعدة 42: ممنوع إعادة استخدام كليب قديم — بنفضّي كليبات النسخة دي قبل الرندر
+    for stale in clips_dir.glob(f"{out_path.stem}_*.mp4"):
+        try:
+            stale.unlink()
+        except OSError:
+            pass
     jobs = []
     for i, seg in enumerate(segments):
         dur = max(1.2, seg["duration"] + pad)
@@ -125,7 +131,8 @@ def build_video(segments: list[dict], size: tuple[int, int], out_path: Path, wor
     else:
         base.replace(out_path)
     return {"path": str(out_path), "duration": round(tts.probe_duration(out_path), 2),
-            "size": list(size), "scenes": len(segments)}
+            "size": list(size), "scenes": len(segments),
+            "rendered_at": int(out_path.stat().st_mtime) if out_path.exists() else 0}
 
 
 def make_preview(src: str | Path, dst: str | Path, width: int = 720) -> Path:
