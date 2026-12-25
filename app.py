@@ -504,8 +504,10 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/youtube/token":
             cfg = cfgmod.load_config()
             yt = (cfg.get("publish") or {}).get("youtube") or {}
-            return self._json({"has_refresh_token": bool(yt.get("refresh_token")),
-                               "refresh_token": yt.get("refresh_token", ""),
+            rt = str(yt.get("refresh_token") or "")
+            # الأمان: التوكن الخام ممنوع يطلع للمتصفح — بس وجوده وآخره ٤ حروف
+            return self._json({"has_refresh_token": bool(rt),
+                               "refresh_token": ("…" + rt[-4:]) if rt else "",
                                "client_id": yt.get("client_id", "")})
         if p == "/api/writer":
             cfg = cfgmod.load_config()

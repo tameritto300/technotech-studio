@@ -64,8 +64,9 @@
        background:radial-gradient(120% 80% at 80% 0%,var(--glow1) 0%,var(--bg) 55%) no-repeat,var(--bg);
        color:var(--txt);font-family:var(--font),system-ui,"Segoe UI",Tahoma,sans-serif;padding-bottom:78px}
   header{padding:14px 14px 6px;display:flex;align-items:center;gap:10px}
-  .logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(160deg,var(--accent),var(--accent2));
-        display:grid;place-items:center;font-weight:900;font-size:14px;color:#fff}
+  /* قاعدة ٥٢: الشعار المعتمد هو TT المعدني — ممنوع المربع المتدرّج القديم */
+  .logo{width:38px;height:38px;border-radius:12px;background:#070b16 url('/icons/icon-96.png') center/cover no-repeat;
+        display:grid;place-items:center;font-weight:900;font-size:14px;color:transparent}
   h1{font-size:16px;margin:0;font-weight:800;white-space:nowrap}
   header .sub{font-size:11px;color:var(--dim);margin-top:2px}
   .gear{margin-inline-start:auto;background:var(--card);border:1px solid var(--line);color:var(--txt);
@@ -245,7 +246,7 @@
 
 <div id="lock" class="hidden">
   <div class="card">
-    <div class="logo" style="margin:0 auto 14px">TT</div>
+    <div class="logo" style="margin:0 auto 14px;width:64px;height:64px;border-radius:18px"></div>
     <h2 style="margin-bottom:6px">التطبيق مقفول</h2>
     <div class="hint">اكتب الرقم السري عشان تدخل.</div>
     <input id="lockpin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">
@@ -268,7 +269,7 @@
 </div>
 
 <header>
-  <div class="logo">TT</div>
+  <div class="logo"></div>
   <div>
     <h1>تكنو تك</h1>
     <div class="sub" id="hsub">ستوديو • ترند → فيديو → نشر</div>
