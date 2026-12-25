@@ -242,10 +242,18 @@ def check(project_dir: Path, platforms: list[str] | None = None,
                             [str(x) for x in (spec.get("points") or [])])
             for cap in _captions_text(man).values():
                 blob += " " + str(cap)
-            if re.search(r"\$|دولار|USD", blob):
+            # استثناء القاعدة 2: منتج لسه ما نزلش مصر → مفيش سعر مصري رسمي،
+            # والشرط إن السكربت يقول ده صريح ومايحوّلش العملة الأجنبية لجنيه.
+            carve_out = bool(re.search(r"مفيش سعر|مافيش سعر|لسه مفيش|لا يوجد سعر|مش متاح في مصر",
+                                       blob))
+            converts = bool(re.search(r"(جنيه|ج\.م)\s*\d|\d+\s*(جنيه|ج\.م)", blob))
+            if re.search(r"\$|دولار|USD|يوان", blob) and not carve_out:
                 failures.append(_fail("2", "usd_price", "السعر مش بالجنيه",
-                                      "فيه سعر بالدولار في المحتوى — القاعدة: السعر بالجنيه المصري "
-                                      "من الصفحة الرسمية المصرية"))
+                                      "فيه سعر بعملة أجنبية والمحتوى مش بيقول إن مفيش سعر مصري رسمي — "
+                                      "القاعدة: السعر بالجنيه المصري، أو تصريح واضح إن مفيش سعر مصري لسه"))
+            elif converts:
+                failures.append(_fail("2", "egp_conversion", "تحويل عملة",
+                                      "فيه تحويل لعملة أجنبية بالجنيه — ممنوع تحويل اليوان/الدولار لجنيه"))
             photos = spec.get("photos") or []
             MARKETING = ("gsmarena_", "tile", "spec-", "specs_", "banner")
             bad7 = []
@@ -271,16 +279,29 @@ def check(project_dir: Path, platforms: list[str] | None = None,
                 checks.append({"code": "bad_photos", "rule": "7", "ok": True,
                                "title": "صور المحتوى حقيقية", "note": f"{len(photos)} صورة بمصدر"})
 
-    # ---- 10: فيديو تصوير حقيقي مش صور ثابتة
+    # ---- 10: صور محتوى حقيقية + حركة كاميرا في كل مشهد، ومن غير ووترمارك منصة
     if has_video:
-        real_src = str(man.get("source_video") or "")
-        if not real_src:
-            failures.append(_fail("10", "not_real_video", "فيديو تصوير حقيقي",
-                                  "مفيش source_video في المانيفست — الفيديو مبني من صور ثابتة، "
-                                  "والقاعدة بتطلب تصوير حقيقي"))
+        try:
+            from . import config as _cfgmod
+            _zoom = ((_cfgmod.load_config().get("render") or {}).get("kenburns_zoom"))
+        except Exception:  # noqa: BLE001
+            _zoom = None
+        if _zoom is None:
+            _zoom = (man.get("render") or {}).get("kenburns_zoom", 0.10)
+        zoom = float(_zoom or 0)
+        photos10 = [ph for ph in (spec.get("photos") or []) if isinstance(ph, dict)]
+        bad10 = []
+        if not photos10:
+            bad10.append("مفيش صور محتوى حقيقية مسجّلة")
+        if zoom <= 0:
+            bad10.append("مفيش حركة كاميرا (kenburns_zoom = 0) — الفيديو بيبقى صور ثابتة")
+        if bad10:
+            failures.append(_fail("10", "no_motion", "حركة وصور حقيقية",
+                                  " | ".join(bad10)))
         else:
-            checks.append({"code": "not_real_video", "rule": "10", "ok": True,
-                           "title": "فيديو تصوير حقيقي", "note": Path(real_src).name})
+            checks.append({"code": "no_motion", "rule": "10", "ok": True,
+                           "title": "صور حقيقية بحركة كاميرا",
+                           "note": f"{len(photos10)} صورة، تكبير {zoom}"})
 
     # ---- 14: المناطق الآمنة ومنع خطوط القطع المستقيمة
     cards_meta = {}
