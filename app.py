@@ -610,6 +610,15 @@ class Handler(BaseHTTPRequestHandler):
                                "checks": ["المقاسات والمدة (19، 6)", "المناطق الآمنة والأشرطة (21، 19)",
                                           "الكروت موجودة ومتراجعة (13، 17)", "أرقام لاتينية (12)",
                                           "الهاشتاجات والـ CTA واللينكات (24)", "مفيش موسيقى (18)"]})
+        if p == "/tiktokXESCdheMvIvGCSMxDTBfNPtBGMudGGUK.txt":
+            body = b"tiktok-developers-site-verification=XESCdheMvIvGCSMxDTBfNPtBGMudGGUK"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if p == "/terms":
             return self._html(200, _legal_page("terms"))
         if p == "/privacy":
