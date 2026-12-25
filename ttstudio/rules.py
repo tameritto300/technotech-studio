@@ -639,6 +639,24 @@ def check(project_dir: Path, platforms: list[str] | None = None,
         checks.append({"code": "music", "rule": "18", "ok": True,
                        "title": "مفيش موسيقى", "note": "مؤثرات بس"})
 
+    # ---- 45: الستينج في الأول وكارت النهاية في الآخر
+    for name in ("short.mp4", "reel.mp4", "long.mp4"):
+        vp = pd / "out" / name
+        if not vp.exists():
+            continue
+        try:
+            from . import sting as _sting
+            ok45, why45 = _sting.check(vp)
+        except Exception as exc:  # noqa: BLE001
+            ok45, why45 = False, f"مش قادر أفحص الستينج: {exc}"
+        if ok45:
+            checks.append({"code": "sting", "rule": "45", "ok": True,
+                           "title": "الستينج وكارت النهاية", "note": name})
+        else:
+            failures.append(_fail("45", "sting_missing", "الستينج وكارت النهاية",
+                                  f"{name}: {why45} — قاعدة 45: ممنوع أي فيديو يتسلّم من غير "
+                                  "ستينج الشعار في الأول وكارت النهاية في الآخر"))
+
     explicit_text, waives = _explicit_parts(explicit)
     deviations = []
     if explicit_text and waives:

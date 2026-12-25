@@ -166,6 +166,22 @@ def render_all(pd: Path, cfg: dict) -> dict:
     reel_info = _retry(lambda: render.build_video(reel_rows, short_size, pd / "out" / "reel.mp4",
                                                   pd / "work", cfg, whoosh), label="render-reel")
 
+    # قاعدة 45: ستينج في الأول وكارت نهاية في الآخر لكل نسخة
+    from . import sting as _sting
+    for _info, _name in ((long_info, "long.mp4"), (short_info, "short.mp4"), (reel_info, "reel.mp4")):
+        _path = pd / "out" / _name
+        if not _path.exists():
+            continue
+        try:
+            _before = _sting._probe(_path)["duration"]
+            _sting.wrap(_path)
+            _after = _sting._probe(_path)["duration"]
+            if _after > _before:
+                _info["duration"] = round(_after, 2)
+                _info["sting"] = True
+        except Exception as exc:  # noqa: BLE001
+            logs.log_error("sting-wrap", exc)
+
     # قاعدة 43: فحص النطق بالتحويل الصوتي على الصوت النهائي (في الخلفية)
     def _asr_check() -> None:
         try:
