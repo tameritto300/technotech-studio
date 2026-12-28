@@ -1379,14 +1379,36 @@ def _legal_page(kind: str) -> str:
         <h2>6. التواصل</h2>
         <p>أي سؤال عن الخصوصية: من خلال صفحة القناة <a href="%s">%s</a>.</p>
         """ % (channel, channel, channel, channel)
+    home = "https://technotech-wu4m.onrender.com"
     return f"""<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" href="/icons/favicon-16.png" sizes="16x16">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="application-name" content="Techno Tech Studio">
+<meta property="og:image" content="{home}/icons/icon-1024.png">
 <style>body{{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;max-width:760px;
 margin:0 auto;padding:28px 20px 60px;line-height:1.9;color:#111;background:#fff}}
 h1{{font-size:26px;margin:0 0 6px}}h2{{font-size:19px;margin:26px 0 8px;color:#0b5}}
 p,li{{font-size:16px}}a{{color:#06c}}ul{{padding-inline-start:22px}}
-.meta{{color:#666;font-size:14px}}</style></head><body>{body}
-<p class="meta">تكنو تك — <a href="{channel}">{channel}</a></p></body></html>"""
+.meta{{color:#666;font-size:14px}}
+.hdr{{display:flex;align-items:center;gap:12px;padding-bottom:14px;margin-bottom:18px;
+border-bottom:1px solid #e6e6e6}}
+.hdr img{{width:56px;height:56px;border-radius:14px;display:block}}
+.hdr b{{font-size:18px;display:block}}.hdr span{{font-size:13px;color:#666}}
+.hdr a{{margin-inline-start:auto;font-size:14px}}
+</style></head><body>
+<div class="hdr">
+  <a href="{home}"><img src="/icons/icon-1024.png" alt="Techno Tech Studio"></a>
+  <div><b>Techno Tech Studio — تكنو تك ستوديو</b>
+  <span>الموقع الرسمي: <a href="{home}">{home}</a></span></div>
+  <a href="{home}">الصفحة الرئيسية</a>
+</div>
+{body}
+<p class="meta">الموقع الرسمي: <a href="{home}">{home}</a> · قناة تكنو تك — <a href="{channel}">{channel}</a></p>
+<p class="meta"><a href="{home}/privacy">سياسة الخصوصية</a> · <a href="{home}/terms">شروط الخدمة</a> · <a href="{home}">الرئيسية</a></p>
+</body></html>"""
 
 
 def lan_urls(port: int) -> list[str]:

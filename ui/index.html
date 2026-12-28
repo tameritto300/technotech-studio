@@ -1780,5 +1780,6 @@ if(location.hash === '#settings'){ $('#settings').classList.remove('hidden'); }
 else if(location.hash && location.hash.length > 1) goTab(location.hash.slice(1));
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 </script>
+<footer class="ttlegal" style="padding:18px 16px 26px;text-align:center;font-size:13px;opacity:.75;display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap"><a href="/privacy" style="color:inherit;text-decoration:underline">سياسة الخصوصية</a><span>·</span><a href="/terms" style="color:inherit;text-decoration:underline">شروط الخدمة</a></footer>
 </body>
 </html>
