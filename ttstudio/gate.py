@@ -69,30 +69,52 @@ def key_matches(given: str, key: str) -> bool:
 PAGE = """<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>تكنو تك — دخول</title>
+<title>Techno Tech Studio — تكنو تك ستوديو</title>
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<link rel="icon" href="/icons/favicon-16.png" sizes="16x16">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="application-name" content="Techno Tech Studio">
+<meta property="og:image" content="https://technotech-wu4m.onrender.com/icons/icon-1024.png">
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:#0B1220;color:#E8EEF9;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
-       min-height:100vh;display:grid;place-items:center;padding:22px}
-  .card{width:100%;max-width:330px;background:#141D2E;border:1px solid #243149;border-radius:18px;padding:22px}
-  .logo{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-weight:800;
-        font-size:20px;color:#04121F;background:linear-gradient(135deg,#38BDF8,#8B5CF6);margin:0 auto 14px}
-  h1{font-size:16px;text-align:center;margin-bottom:6px}
+       min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px}
+  .card{width:100%;max-width:360px;background:#141D2E;border:1px solid #243149;border-radius:18px;padding:22px}
+  .brand{display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:14px}
+  .brand img{width:76px;height:76px;border-radius:20px;display:block}
+  .brand b{font-size:16px;text-align:center}
+  .brand span{font-size:11px;color:#7F8FA9;letter-spacing:.6px}
+  h1{font-size:14px;text-align:center;margin-bottom:6px;color:#CBD8EC}
   p{font-size:12.5px;color:#93A2BC;line-height:1.9;text-align:center;margin-bottom:16px}
   input{width:100%;background:#1B263B;border:1px solid #243149;border-radius:12px;padding:13px;
         color:#E8EEF9;font-size:15px;font-family:inherit;direction:ltr;text-align:left;margin-bottom:10px}
   button{width:100%;height:46px;border:0;border-radius:14px;font-family:inherit;font-size:15px;font-weight:700;
          color:#04121F;background:linear-gradient(135deg,#38BDF8,#8B5CF6)}
   .err{color:#EF4444;font-size:12px;text-align:center;margin-bottom:10px;min-height:16px}
+  .about{max-width:360px;margin-top:16px;font-size:11.5px;color:#7F8FA9;line-height:1.85;text-align:center}
+  .links{display:flex;justify-content:center;gap:14px;margin-top:12px;font-size:11.5px;flex-wrap:wrap}
+  .links a{color:#7DD3FC;text-decoration:none}
 </style></head><body>
 <form class="card" method="post" action="/__gate">
-  <div class="logo">TT</div>
-  <h1>تكنو تك ستوديو</h1>
+  <div class="brand">
+    <img src="/icons/icon-1024.png" alt="Techno Tech Studio">
+    <b>تكنو تك ستوديو</b>
+    <span>Techno Tech Studio</span>
+  </div>
+  <h1>أداة نشر القناة على تيك توك ويوتيوب</h1>
   <p>السيرفر ده محمي. اكتب مفتاح الدخول اللي ظبطته.</p>
   <div class="err">{error}</div>
   <input name="key" type="password" autocomplete="current-password" placeholder="مفتاح الدخول" autofocus>
   <button type="submit">دخول</button>
 </form>
+<div class="about">Internal publishing tool for the Techno Tech channel.<br>
+Techno Tech Studio turns one tech story into a vertical video and uploads it to the channel's own TikTok account with TikTok Login Kit and the Content Posting API.</div>
+<div class="links">
+  <a href="/">الرئيسية</a>
+  <a href="/privacy">سياسة الخصوصية</a>
+  <a href="/terms">شروط الخدمة</a>
+</div>
 </body></html>"""
 
 
