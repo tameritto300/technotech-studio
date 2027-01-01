@@ -93,6 +93,8 @@ def _save(cfg: dict, j: dict) -> None:
         tk["expires_at"] = int(time.time()) + expires_in
     if j.get("open_id"):
         tk["open_id"] = j["open_id"]
+    # ختم زمني: بيمنع رجوع توكن أقدم من الأرشيف بعد أي نشر
+    tk["token_saved_at"] = int(time.time())
     cfgmod.save_config(cfg)
     _archive_put(cfg, {"client_key": tk.get("client_key", ""),
                        "client_secret": tk.get("client_secret", ""),
@@ -100,6 +102,26 @@ def _save(cfg: dict, j: dict) -> None:
                        "refresh_token": tk.get("refresh_token", ""),
                        "expires_at": tk.get("expires_at", 0),
                        "open_id": tk.get("open_id", ""),
+                       "saved_ts": tk["token_saved_at"],
+                       "at": time.strftime("%Y-%m-%d %H:%M")})
+
+
+def clear(cfg: dict) -> None:
+    """يمسح توكن تيك توك من الإعدادات ومن الأرشيف (بعد revoke)."""
+    from . import config as cfgmod
+    tk = cfg.setdefault("publish", {}).setdefault("tiktok", {})
+    tk["access_token"] = ""
+    tk["refresh_token"] = ""
+    tk["expires_at"] = 0
+    tk["token_saved_at"] = int(time.time())
+    cfgmod.save_config(cfg)
+    _archive_put(cfg, {"client_key": tk.get("client_key", ""),
+                       "client_secret": tk.get("client_secret", ""),
+                       "access_token": "",
+                       "refresh_token": "",
+                       "expires_at": 0,
+                       "open_id": "",
+                       "saved_ts": tk["token_saved_at"],
                        "at": time.strftime("%Y-%m-%d %H:%M")})
 
 
@@ -168,6 +190,9 @@ def restore(cfg: dict) -> bool:
     j = _archive_get(cfg)
     if not j.get("refresh_token"):
         return False
+    # ممنوع نرجّع توكن أقدم من اللي في الإعدادات (ده كان بيحوّل الربط الجديد لتوكن ملغي)
+    if int(j.get("saved_ts") or 0) <= int(tk.get("token_saved_at") or 0):
+        return False
     from . import config as cfgmod
     if not (tk.get("client_key") or "").strip() and j.get("client_key"):
         tk["client_key"] = j["client_key"]
@@ -177,5 +202,6 @@ def restore(cfg: dict) -> bool:
     tk["refresh_token"] = j.get("refresh_token", "")
     tk["expires_at"] = int(j.get("expires_at") or 0)
     tk["open_id"] = j.get("open_id", "")
+    tk["token_saved_at"] = int(j.get("saved_ts") or 0)
     cfgmod.save_config(cfg)
     return True
