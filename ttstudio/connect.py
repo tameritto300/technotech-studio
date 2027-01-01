@@ -125,8 +125,8 @@ def check_tiktok(cfg: dict) -> dict:
                     or tk.get("open_id") or "تيك توك")
             return _res(connected=True, account=name, can_upload=True)
         if r.status_code >= 400:
-            return _res(error=f"تيك توك رفض التوكن: {r.status_code}")
-        return _res(error=f"تيك توك رفض صلاحية النشر: {c.status_code}")
+            return _res(error=f"تيك توك رفض التوكن: {r.status_code} | user/info: {r.text[:400]} | creator_info: {c.status_code} {c.text[:400]}")
+        return _res(error=f"تيك توك رفض صلاحية النشر: {c.status_code} | {c.text[:400]}")
     except requests.RequestException as exc:
         return _res(error=f"مش قادر أوصل تيك توك: {exc}")
 
