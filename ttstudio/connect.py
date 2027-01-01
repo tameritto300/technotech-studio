@@ -106,27 +106,14 @@ def check_tiktok(cfg: dict) -> dict:
         return _res(error="مفيش ربط لتيك توك — " + (terr or "اربط الحساب من زر «ربط تيك توك»"))
     try:
         r = requests.get(f"{TIKTOK}/user/info/", timeout=TIMEOUT,
-                         params={"fields": "open_id,display_name,username,follower_count"},
+                         params={"fields": "open_id,display_name,avatar_url"},
                          headers={"Authorization": f"Bearer {token}"})
         if r.status_code < 400:
             data = r.json().get("data") or {}
             user = data.get("user") or {}
-            name = user.get("display_name") or user.get("username") or ""
-            if name:
-                return _res(connected=True, account=name, followers=user.get("follower_count"),
-                            can_read=True)
-        # user.info.basic مش مضمون إنه ممنوح؛ نتحقق بصلاحية النشر (video.upload) كدليل على الربط
-        c = requests.post(f"{TIKTOK}/post/publish/creator_info/query/", timeout=TIMEOUT,
-                          headers={"Authorization": f"Bearer {token}",
-                                   "Content-Type": "application/json"}, json={})
-        if c.status_code < 400:
-            cd = c.json().get("data") or {}
-            name = (cd.get("creator_username") or cd.get("creator_nickname")
-                    or tk.get("open_id") or "تيك توك")
-            return _res(connected=True, account=name, can_upload=True)
-        if r.status_code >= 400:
-            return _res(error=f"تيك توك رفض التوكن: {r.status_code} | user/info: {r.text[:400]} | creator_info: {c.status_code} {c.text[:400]}")
-        return _res(error=f"تيك توك رفض صلاحية النشر: {c.status_code} | {c.text[:400]}")
+            name = user.get("display_name") or user.get("open_id") or tk.get("open_id") or "تيك توك"
+            return _res(connected=True, account=name, can_read=True)
+        return _res(error=f"تيك توك رفض التوكن: {r.status_code} | user/info: {r.text[:400]}")
     except requests.RequestException as exc:
         return _res(error=f"مش قادر أوصل تيك توك: {exc}")
 
