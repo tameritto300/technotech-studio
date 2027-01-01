@@ -108,15 +108,25 @@ def check_tiktok(cfg: dict) -> dict:
         r = requests.get(f"{TIKTOK}/user/info/", timeout=TIMEOUT,
                          params={"fields": "open_id,display_name,username,follower_count"},
                          headers={"Authorization": f"Bearer {token}"})
+        if r.status_code < 400:
+            data = r.json().get("data") or {}
+            user = data.get("user") or {}
+            name = user.get("display_name") or user.get("username") or ""
+            if name:
+                return _res(connected=True, account=name, followers=user.get("follower_count"),
+                            can_read=True)
+        # user.info.basic مش مضمون إنه ممنوح؛ نتحقق بصلاحية النشر (video.upload) كدليل على الربط
+        c = requests.post(f"{TIKTOK}/post/publish/creator_info/query/", timeout=TIMEOUT,
+                          headers={"Authorization": f"Bearer {token}",
+                                   "Content-Type": "application/json"}, json={})
+        if c.status_code < 400:
+            cd = c.json().get("data") or {}
+            name = (cd.get("creator_username") or cd.get("creator_nickname")
+                    or tk.get("open_id") or "تيك توك")
+            return _res(connected=True, account=name, can_upload=True)
         if r.status_code >= 400:
             return _res(error=f"تيك توك رفض التوكن: {r.status_code}")
-        data = r.json().get("data") or {}
-        user = data.get("user") or {}
-        name = user.get("display_name") or user.get("username") or ""
-        if not name:
-            return _res(error="الرد مش فيه بيانات مستخدم — يمكن الـ scope ناقص")
-        return _res(connected=True, account=name, followers=user.get("follower_count"),
-                    can_read=True)
+        return _res(error=f"تيك توك رفض صلاحية النشر: {c.status_code}")
     except requests.RequestException as exc:
         return _res(error=f"مش قادر أوصل تيك توك: {exc}")
 
