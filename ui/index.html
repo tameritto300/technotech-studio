@@ -753,6 +753,7 @@ async function loadDashboard(){
       <div class="pname"><span>${p.name}</span><span class="pill ${p.ok?'ok':'wait'}">${p.state}</span></div>
       <div class="pnum">${p.published}<span> النهاردة</span></div>
       <div class="pextra">${p.ready} جاهز للنشر<br>${p.extra}</div>
+      ${p.key === 'tiktok' && !p.ok ? '<button class="green small" data-ttconnect>ربط تيك توك</button>' : ''}
     </div>`).join('');
   $('#dashwaiting').innerHTML = d.waiting.length ? d.waiting.map(w => `
     <div class="waitrow">
@@ -764,6 +765,7 @@ async function loadDashboard(){
     $('#dashwaiting').replaceChildren(emptyState('check', 'مفيش حاجة مستنية',
       'كل الفيديوهات اتراجعت. اعمل فيديو جديد وارجع هنا.', 'اعمل ٣ فيديوهات', () => goTab('trends')));
   }
+  document.querySelectorAll('[data-ttconnect]').forEach(b => b.onclick = () => { location.href = '/tiktok/start'; });
   document.querySelectorAll('[data-approve]').forEach(b => b.onclick = async () => {
     b.disabled = true; b.textContent = '...';
     try{ await post('/api/review', {id: b.dataset.approve, status: 'تمت الموافقة'}); }catch(e){}
