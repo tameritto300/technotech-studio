@@ -417,6 +417,30 @@ class Handler(BaseHTTPRequestHandler):
             return self._html(200, "<h3>تم ربط تيك توك ✓</h3><p>ارجع للتطبيق — التوكن بيتجدد لوحده.</p>")
         return self._html(400, f"<h3>تيك توك رفض الربط</h3><pre>{res.get('error','')}</pre>")
 
+    def _tiktok_revoke(self) -> None:
+        """TEMP: revoke the stored TikTok grant so the consent screen shows its toggles again."""
+        import requests as _rq
+        cfg = cfgmod.load_config()
+        tk = ((cfg.get("publish") or {}).get("tiktok") or {})
+        key = (tk.get("client_key") or "").strip()
+        secret = (tk.get("client_secret") or "").strip()
+        token = (tk.get("access_token") or "").strip()
+        if not (key and secret and token):
+            return self._json({"ok": False, "error": "no stored tiktok token"})
+        try:
+            r = _rq.post("https://open.tiktokapis.com/v2/oauth/revoke/",
+                         data={"client_key": key, "client_secret": secret, "token": token},
+                         timeout=30)
+        except Exception as exc:  # noqa: BLE001
+            return self._json({"ok": False, "error": "request failed: " + str(exc)[:300]})
+        out = {"ok": r.status_code < 400, "status": r.status_code, "body": r.text[:400]}
+        if out["ok"]:
+            tk.pop("access_token", None)
+            tk.pop("refresh_token", None)
+            tk.pop("expires_at", None)
+            cfgmod.save_config(cfg)
+        return self._json(out)
+
     def _youtube_callback(self, qs: dict) -> None:
         """يرجّع كود جوجل بـ refresh token ويحفظه في الإعدادات."""
         import urllib.parse as _up
@@ -501,6 +525,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._tiktok_start()
         if p == "/tiktok/callback":
             return self._tiktok_callback(parse_qs(u.query))
+        if p == "/tiktok/revoke":
+            return self._tiktok_revoke()
         if p == "/api/youtube/token":
             cfg = cfgmod.load_config()
             yt = (cfg.get("publish") or {}).get("youtube") or {}
