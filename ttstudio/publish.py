@@ -127,15 +127,20 @@ def upload_tiktok(video: Path, caption: str, cfg: dict) -> dict:
     if not token:
         return {"ok": False, "url": None, "error": "تيك توك مش مربوط: " + (terr or "اربط الحساب")}
     size = os.path.getsize(video)
+    # في وضع الساندبوكس (قبل اعتماد التطبيق) مفيش سكوب video.publish — بنرفع كمسودة
+    draft = os.environ.get("TT_TIKTOK_DRAFT", "").strip().lower() in ("1", "true", "yes")
+    endpoint = ("inbox/video/init/" if draft else "video/init/")
+    body = {"source_info": {"source": "FILE_UPLOAD", "video_size": size,
+                            "chunk_size": size, "total_chunk_count": 1}}
+    if not draft:
+        body["post_info"] = {"title": caption[:2200],
+                             "privacy_level": t.get("privacy_level", "PUBLIC_TO_EVERYONE"),
+                             "disable_comment": False, "disable_duet": False, "disable_stitch": False}
     try:
         init = requests.post(
-            "https://open.tiktokapis.com/v2/post/publish/video/init/",
+            "https://open.tiktokapis.com/v2/post/publish/" + endpoint,
             headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-            json={"post_info": {"title": caption[:2200],
-                                "privacy_level": t.get("privacy_level", "PUBLIC_TO_EVERYONE"),
-                                "disable_comment": False, "disable_duet": False, "disable_stitch": False},
-                  "source_info": {"source": "FILE_UPLOAD", "video_size": size,
-                                  "chunk_size": size, "total_chunk_count": 1}},
+            json=body,
             timeout=60)
         init.raise_for_status()
         data = init.json().get("data", {})
@@ -147,8 +152,10 @@ def upload_tiktok(video: Path, caption: str, cfg: dict) -> dict:
                                                      "Content-Range": f"bytes 0-{size - 1}/{size}"},
                               timeout=1800)
         up.raise_for_status()
+        note = ("اترفع كمسودة (Draft) في حساب تيك توك — تظهر في صندوق المسودات"
+                if draft else "تيك توك بيعالج الفيديو، الحالة بتظهر في حسابك بعد دقائق")
         return {"ok": True, "url": None, "error": None, "publish_id": pid,
-                "note": "تيك توك بيعالج الفيديو، الحالة بتظهر في حسابك بعد دقائق"}
+                "draft": draft, "note": note}
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "url": None, "error": str(exc)[:400]}
 
