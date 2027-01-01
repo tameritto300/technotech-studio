@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import time
 from pathlib import Path
@@ -16,7 +17,7 @@ import requests
 
 AUTH_URL = "https://www.tiktok.com/v2/auth/authorize/"
 TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/"
-SCOPES = "user.info.basic,video.publish"
+SCOPES = os.environ.get("TT_TIKTOK_SCOPES", "user.info.basic,video.upload")
 ARCHIVE_KEY = "auth/tiktok.json"
 TIMEOUT = 30
 # نجدّد قبل الانتهاء بـ ١٠ دقايق
