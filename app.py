@@ -417,50 +417,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._html(200, "<h3>تم ربط تيك توك ✓</h3><p>ارجع للتطبيق — التوكن بيتجدد لوحده.</p>")
         return self._html(400, f"<h3>تيك توك رفض الربط</h3><pre>{res.get('error','')}</pre>")
 
-    def _tiktok_revoke(self) -> None:
-        """TEMP: revoke the stored TikTok grant, then wipe the token from config and archive."""
-        import requests as _rq
-        from ttstudio import tiktok_oauth
-        cfg = cfgmod.load_config()
-        tk = ((cfg.get("publish") or {}).get("tiktok") or {})
-        key = (tk.get("client_key") or "").strip()
-        secret = (tk.get("client_secret") or "").strip()
-        token = (tk.get("access_token") or "").strip()
-        out = {"had_token": bool(token), "revoke": None}
-        if key and secret and token:
-            try:
-                r = _rq.post("https://open.tiktokapis.com/v2/oauth/revoke/",
-                             data={"client_key": key, "client_secret": secret, "token": token},
-                             timeout=30)
-                out["revoke"] = {"status": r.status_code, "body": r.text[:400]}
-            except Exception as exc:  # noqa: BLE001
-                out["revoke"] = {"error": str(exc)[:300]}
-        tiktok_oauth.clear(cfg)
-        out["cleared_config_and_archive"] = True
-        return self._json(out)
-
-    def _tiktok_debug(self) -> None:
-        """TEMP: show the stored token state and TikTok's raw answer for it."""
-        import requests as _rq
-        cfg = cfgmod.load_config()
-        tk = ((cfg.get("publish") or {}).get("tiktok") or {})
-        token = (tk.get("access_token") or "").strip()
-        out = {"has_token": bool(token),
-               "token_tail": token[-6:] if token else "",
-               "saved_at": tk.get("token_saved_at") or 0,
-               "expires_at": tk.get("expires_at") or 0,
-               "now": int(__import__("time").time()),
-               "user_info": None}
-        if token:
-            try:
-                r = _rq.get("https://open.tiktokapis.com/v2/user/info/",
-                            params={"fields": "open_id,display_name,username"},
-                            headers={"Authorization": "Bearer " + token}, timeout=30)
-                out["user_info"] = {"status": r.status_code, "body": r.text[:600]}
-            except Exception as exc:  # noqa: BLE001
-                out["user_info"] = {"error": str(exc)[:300]}
-        return self._json(out)
-
     def _youtube_callback(self, qs: dict) -> None:
         """يرجّع كود جوجل بـ refresh token ويحفظه في الإعدادات."""
         import urllib.parse as _up
@@ -545,10 +501,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._tiktok_start()
         if p == "/tiktok/callback":
             return self._tiktok_callback(parse_qs(u.query))
-        if p == "/tiktok/revoke":
-            return self._tiktok_revoke()
-        if p == "/tiktok/debug":
-            return self._tiktok_debug()
         if p == "/api/youtube/token":
             cfg = cfgmod.load_config()
             yt = (cfg.get("publish") or {}).get("youtube") or {}
