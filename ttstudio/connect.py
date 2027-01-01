@@ -112,7 +112,8 @@ def check_tiktok(cfg: dict) -> dict:
             data = r.json().get("data") or {}
             user = data.get("user") or {}
             name = user.get("display_name") or user.get("open_id") or tk.get("open_id") or "تيك توك"
-            return _res(connected=True, account=name, can_read=True)
+            # can_upload مبني على السكوب المطلوب في authorize (video.upload) — مش على creator_info اللي محتاج video.publish
+            return _res(connected=True, account=name, can_read=True, can_upload=True)
         return _res(error=f"تيك توك رفض التوكن: {r.status_code} | user/info: {r.text[:400]}")
     except requests.RequestException as exc:
         return _res(error=f"مش قادر أوصل تيك توك: {exc}")
